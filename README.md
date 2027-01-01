@@ -2,7 +2,7 @@
 
 **Freediving start lists in minutes, straight from your Google Forms export.**
 
-Start List Maker turns competition registrations into a printable start list for AIDA world apnea competitions, with official tops (OT), warm-up and check-in times, lanes or zones, and breaks. It runs entirely in your browser: there's no account to create, and start lists and athlete data are never uploaded, stored on a server or shared. Your work stays in the current tab unless you turn on **Remember on this device**.
+Start List Maker turns competition registrations into a printable start list for AIDA world apnea competitions, with official tops (OT), warm-up and check-in times, lanes or zones, and breaks. It runs entirely in your browser: there's no account to create, and start lists and athlete data are never uploaded, stored on a server or shared. Your work stays in the current tab unless you turn on **Remember on this device**; only your logos are always remembered on your device, for the next list.
 
 ## Features
 
@@ -11,6 +11,7 @@ Start List Maker turns competition registrations into a printable start list for
 - Fixed or dive-time-based spacing, with sorting and drag-to-reorder. Times recalculate as you go.
 - Print or save as PDF, or download CSV or Excel, with logos. Save the project to a file to reopen later.
 - Judge and results sheets from the same list: forms with blank RP, card, remarks and points columns for judges to fill in on the day.
+- After the event, upload the filled-in results (CSV or Excel) and print them on the same sheet as the start list, logos included.
 - A landscape safety schedule with the safety divers, deck and warm-up crew and judges per zone and OT, entered by selecting starts and applying names to all of them at once.
 
 ## How to use it

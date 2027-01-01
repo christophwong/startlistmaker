@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { emptyCrew, setCrew } from "~/lib/export/crew";
 import { defaultSheets, MAX_LOGO_SRC, type Logo } from "~/lib/export/logos";
 import { parseCsv } from "~/lib/import/file";
+import { findResults } from "~/lib/import/results";
 import { schedule } from "~/lib/startlist";
 import { fromProjectJson, parseState, ProjectError, toProjectJson } from "./persist";
 import { loadSample } from "~/samples";
@@ -16,6 +17,8 @@ import {
   parsedRows,
   reachable,
   reducer,
+  resultsOnly,
+  resultsUnrelated,
   startsOf,
   type Action,
   type AppState,
@@ -500,5 +503,103 @@ describe("logos", () => {
     expect(run([{ type: "reset" }], base).logos).toEqual([]);
     const removed = run([{ type: "removeLogo", id: base.logos[0].id }], base);
     expect(removed.logos).toHaveLength(4);
+  });
+
+  it("are remembered for the next list, but not in the saved state or a project", () => {
+    expect(base.savedLogos).toEqual(base.logos);
+    // A new visit: nothing open, only the remembered logos.
+    const visit: AppState = { ...initialState, savedLogos: base.logos };
+    expect(run([{ type: "load", filename: "p.csv", table: sample("pool.csv") }], visit).logos).toEqual(base.logos);
+    expect(run([{ type: "blank" }], visit).logos).toEqual(base.logos);
+    expect(run([{ type: "demo", filename: "p.csv", table: sample("pool.csv"), event }], visit).logos).toEqual(base.logos);
+    expect(JSON.parse(toProjectJson(base)).state).not.toHaveProperty("savedLogos");
+    expect(run([{ type: "reset" }], base).savedLogos).toEqual([]);
+  });
+
+  it("opening a project without logos leaves it without, and doesn't forget the remembered ones", () => {
+    const project = fromProjectJson(toProjectJson(run([{ type: "load", filename: "p.csv", table: sample("pool.csv") }])));
+    const opened = run([{ type: "restore", state: project }], base);
+    expect(opened.logos).toEqual([]);
+    expect(opened.savedLogos).toEqual(base.logos);
+    expect(run([{ type: "load", filename: "p.csv", table: sample("pool.csv") }], opened).logos).toEqual(base.logos);
+  });
+
+  it("removing the last one forgets it", () => {
+    const one = run([{ type: "addLogos", logos: [logo("TOP")] }]);
+    expect(run([{ type: "removeLogo", id: one.logos[0].id }], one).savedLogos).toEqual([]);
+  });
+
+  it("ids stay unique when remembered logos meet a list that numbers from the start", () => {
+    const visit: AppState = { ...initialState, savedLogos: base.logos };
+    const s = run([{ type: "blank" }, { type: "addLogos", logos: [logo("TOP"), logo("TOP")] }], visit);
+    expect(new Set(s.logos.map((l) => l.id)).size).toBe(7);
+  });
+});
+
+describe("results", () => {
+  const results = (rows: string[], filename = "Cove-Classic-results.csv") =>
+    findResults(filename, parseCsv(["Diver Name,Discipline,AP,RP,Card", ...rows].join("\n")))!;
+  const some = results(["Ana Reef,STA,1:00,2:59,WHITE", "Ana Reef,DNF,33,60,RED"]);
+  const pool = run([{ type: "load", filename: "p.csv", table: sample("pool.csv") }]);
+  /** Results for the day's first three starts. */
+  const of = (s: AppState) => results(startsOf(s).slice(0, 3).map((x) => `${x.firstName} ${x.lastName},${x.discipline},10,20,WHITE`));
+
+  it("without a start list: straight to the sheet, named after the file, and the other tabs stay shut", () => {
+    const depth = results(["Ana Reef,FIM,20,25,WHITE"]);
+    const s = run([{ type: "results", results: depth }]);
+    expect(s).toMatchObject({ step: "final", nameFromFile: true, event: { name: "Cove Classic" }, print: { sheet: "RESULTS" }, settings: { type: "DEPTH" } });
+    expect(resultsOnly(s)).toBe(true);
+    expect((["list", "data", "final", "officials"] as const).map((step) => reachable(s, step))).toEqual([false, false, true, false]);
+    // The next competition opens on its athlete sheet, without these results.
+    expect(run([{ type: "load", filename: "p.csv", table: sample("pool.csv") }], s)).toMatchObject({ results: null, print: { sheet: "ATHLETES" } });
+  });
+
+  it("beside a start list: the list, the athletes and the event stay as they are", () => {
+    const r = of(pool);
+    const s = run([{ type: "results", results: r }], pool);
+    expect(s.entries).toBe(pool.entries);
+    expect(s.registrations).toBe(pool.registrations);
+    expect(s.event).toBe(pool.event);
+    expect(resultsUnrelated(s, r)).toBe(false);
+    expect(resultsUnrelated(s, some)).toBe(true);
+    expect(run([{ type: "clearResults" }], s)).toMatchObject({ results: null, step: "final" });
+  });
+
+  it("typed remarks and going back to the blank form can be undone", () => {
+    const s = run([{ type: "results", results: some }]);
+    const typed = run([{ type: "remark", row: 1, text: "see protest" }], s);
+    expect(typed.results!.rows[1].at(-1)).toBe("see protest");
+    expect(typed.notice).toEqual({ text: "Remark changed for Ana Reef.", undo: true });
+    expect(parseState(JSON.parse(JSON.stringify(typed)))!.results).toEqual(typed.results);
+    expect(run([{ type: "undo" }], typed).results).toEqual(some);
+    expect(run([{ type: "clearResults" }, { type: "undo" }], typed).results).toEqual(typed.results);
+    expect(run([{ type: "remark", row: 0, text: "" }], s)).toBe(s);
+  });
+
+  it("replace a demo's made-up list", () => {
+    const demo = run([{ type: "demo", filename: "p.csv", table: sample("pool.csv"), event }]);
+    const s = run([{ type: "results", results: some }], demo);
+    expect(resultsOnly(s)).toBe(true);
+    expect(s).toMatchObject({ demo: false, event: { name: "Cove Classic", date: "" } });
+  });
+
+  it("two-day form: they go to the day they match, and each day keeps its own", () => {
+    const two = run([{ type: "load", filename: "d.csv", table: sample("depth-2day.csv") }]);
+    const day2 = run([{ type: "day", day: 2 }], two);
+    // Only dives that aren't also on Day 1, so the day is clear.
+    const day1 = new Set(startsOf(two).map((x) => `${x.athleteId}${x.discipline}`));
+    const own = startsOf(day2).filter((x) => !day1.has(`${x.athleteId}${x.discipline}`));
+    const r = results(own.map((x) => `${x.firstName} ${x.lastName},${x.discipline},10,20,WHITE`));
+    const s = run([{ type: "results", results: r }], two);
+    expect(s).toMatchObject({ day: 2, notice: { text: `Read ${own.length} results for Day 2.` } });
+    expect(run([{ type: "day", day: 1 }], s)).toMatchObject({ results: null, otherDay: { results: r } });
+  });
+
+  it("are saved with the project; a project with only results opens on them; old saves have none", () => {
+    const s = run([{ type: "results", results: some }]);
+    expect(fromProjectJson(toProjectJson(s))).toMatchObject({ results: some, step: "final" });
+    const { results: _, ...old } = JSON.parse(JSON.stringify(pool));
+    expect(parseState(old)!.results).toBeNull();
+    expect(parseState({ ...s, results: { ...some, columns: [{ id: "<b>", header: "x" }] } })).toBeNull();
   });
 });

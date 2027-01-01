@@ -2,6 +2,7 @@ import { useState } from "react";
 import { DayBadge } from "~/components/day-tabs";
 import { ArrowIcon } from "~/components/icons";
 import { LogosEditor } from "~/components/logos-editor";
+import { ResultsUpload, ResultsWarnings } from "~/components/results-upload";
 import { SheetColumnsEditor } from "~/components/sheet-columns";
 import { SAVE_PROJECT_HINT } from "~/components/shell";
 import { PrintSheet, type SheetGuide } from "~/components/start-list/print-sheet";
@@ -13,7 +14,7 @@ import { fileBase, toCsv, type SheetKind } from "~/lib/export/table";
 import { autoUpTo, guideRows, longestDynamicAp } from "~/lib/export/yards";
 import { useStartList } from "~/state/derived";
 import { toProjectJson } from "~/state/persist";
-import type { Action, AppState, PrintOptions } from "~/state/store";
+import { resultsOnly, resultsUnrelated, type Action, type AppState, type PrintOptions } from "~/state/store";
 
 function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange(v: boolean): void }) {
   return (
@@ -60,23 +61,27 @@ const SHEET_HINTS: Record<SheetKind, string> = {
   ATHLETES: "The start list for divers.",
   JUDGES: "A form for the judges: RP, RESULT (card), Remarks and Points are left blank to fill in by hand.",
   SAFETY: "The safety divers' and deck crew's schedule, with their names per OT and zone. Prints landscape.",
-  RESULTS: "A form for results on the day: RP, Card, Notes, Points and Rank are left blank to fill in by hand.",
+  RESULTS: "A form for results on the day: RP, Result (card), Remark, Points and Rank are left blank to fill in by hand.",
 };
 
 export function FinalStep({ state, dispatch }: { state: AppState; dispatch(a: Action): void }) {
-  const { table, issues, rows, columns } = useStartList(state);
+  const { table, issues, rows, columns, results } = useStartList(state);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { settings, print } = state;
+  const alone = resultsOnly(state);
+  const type = results?.type ?? settings.type;
   // A two-day form prints and exports the day on screen, named on the sheet and in the file names.
   const dayName = state.twoDay ? `Day ${state.day}` : "";
   const event = { ...state.event, name: [state.event.name, dayName].filter(Boolean).join(" · ") };
-  const title: SheetTitle = { type: settings.type, ...event };
+  const title: SheetTitle = { type, ...event };
+  // A results file is often a "-results" download already.
+  const file = state.source?.filename ?? state.results?.filename.replace(/[\s_-]*results?(?=\.[^.]+$)/i, "");
   const base =
-    fileBase([state.event.name || state.source?.filename.replace(/\.[^.]+$/, ""), dayName].filter(Boolean).join(" ")) +
-    SHEETS[print.sheet].suffix;
+    fileBase([state.event.name || file?.replace(/\.[^.]+$/, ""), dayName].filter(Boolean).join(" ")) + SHEETS[print.sheet].suffix;
   const setPrint = (patch: Partial<PrintOptions>) => dispatch({ type: "print", patch });
-  const problems = issues.filter((i) => i.severity !== "info");
+  // The start list's warnings don't matter once the dives are done.
+  const problems = results ? [] : issues.filter((i) => i.severity !== "info");
 
   const run = async (label: string, fn: () => Promise<void> | void) => {
     setBusy(label);
@@ -93,7 +98,8 @@ export function FinalStep({ state, dispatch }: { state: AppState; dispatch(a: Ac
   const starts = table.rows.filter((r) => r.kind === "START").length;
   const named = rows.filter((r) => r.kind === "START" && Object.values(crewAt(state.crew, r)).some(Boolean)).length;
   const crewSheet = print.sheet === "JUDGES" || print.sheet === "SAFETY";
-  const pool = settings.type === "POOL";
+  const pool = type === "POOL";
+  const unit = results ? "result" : "start";
   const { yardGuide } = print;
   const upTo = autoUpTo(longestDynamicAp(rows), yardGuide.lengthYd);
   const guide: SheetGuide | null =
@@ -112,7 +118,8 @@ export function FinalStep({ state, dispatch }: { state: AppState; dispatch(a: Ac
             <p className="text-sm text-muted">
               Check the sheet, then print it or download it.{" "}
               <span className="tabular-nums">
-                {starts} start{starts === 1 ? "" : "s"}
+                {starts} {unit}
+                {starts === 1 ? "" : "s"}
               </span>
               .
             </p>
@@ -138,6 +145,7 @@ export function FinalStep({ state, dispatch }: { state: AppState; dispatch(a: Ac
             </ul>
           </Alert>
         )}
+        {results && <ResultsWarnings warnings={results.warnings} unrelated={resultsUnrelated(state, results)} />}
         {error && <Alert tone="error">{error}</Alert>}
       </div>
 
@@ -148,15 +156,23 @@ export function FinalStep({ state, dispatch }: { state: AppState; dispatch(a: Ac
           className="no-print space-y-4 md:grid md:grid-cols-2 md:items-start md:gap-4 md:space-y-0 lg:block lg:space-y-4"
         >
           <SheetDetails state={state} dispatch={dispatch} />
-          <SideCard title="Sheet">
-            <Segmented
-              label="Sheet to print or download"
-              name="sheet"
-              options={SHEET_KINDS.map((k) => ({ value: k, label: SHEETS[k].label }))}
-              value={print.sheet}
-              onChange={(v) => setPrint({ sheet: v as SheetKind })}
-            />
-            <p className="mt-2 text-xs text-muted">{SHEET_HINTS[print.sheet]}</p>
+          <SideCard title={alone ? "Results" : "Sheet"}>
+            {/* The other sheets need a start list. */}
+            {!alone && (
+              <>
+                <Segmented
+                  label="Sheet to print or download"
+                  name="sheet"
+                  options={SHEET_KINDS.map((k) => ({ value: k, label: SHEETS[k].label }))}
+                  value={print.sheet}
+                  onChange={(v) => setPrint({ sheet: v as SheetKind })}
+                />
+                <p className="mt-2 text-xs text-muted">
+                  {results ? "Your results, laid out like the start list." : SHEET_HINTS[print.sheet]}
+                </p>
+              </>
+            )}
+            {print.sheet === "RESULTS" && <ResultsUpload state={state} dispatch={dispatch} />}
             {crewSheet && (
               <div className="mt-3 border-t border-line-soft pt-3">
                 <p className="text-sm">
@@ -209,9 +225,11 @@ export function FinalStep({ state, dispatch }: { state: AppState; dispatch(a: Ac
           </SideCard>
           <SideCard title="On the sheet">
             <SheetColumnsEditor columns={columns} print={print} setPrint={setPrint} />
-            <div className="mt-3 border-t border-line-soft pt-2">
-              <Toggle label="New page after each break" checked={print.pageBreakAtBreaks} onChange={(v) => setPrint({ pageBreakAtBreaks: v })} />
-            </div>
+            {!results && (
+              <div className="mt-3 border-t border-line-soft pt-2">
+                <Toggle label="New page after each break" checked={print.pageBreakAtBreaks} onChange={(v) => setPrint({ pageBreakAtBreaks: v })} />
+              </div>
+            )}
             {pool && (
               <div className="mt-2 border-t border-line-soft pt-2">
                 <YardGuideOptions guide={print.yardGuide} sheet={print.sheet} autoUpTo={upTo} onChange={(yardGuide) => setPrint({ yardGuide })} />
@@ -219,7 +237,7 @@ export function FinalStep({ state, dispatch }: { state: AppState; dispatch(a: Ac
             )}
           </SideCard>
           <SideCard title="Logos" className="md:col-span-2">
-            <LogosEditor logos={state.logos} sheet={print.sheet} dispatch={dispatch} />
+            <LogosEditor logos={state.logos} saved={state.savedLogos} sheet={print.sheet} dispatch={dispatch} />
           </SideCard>
         </aside>
 
@@ -228,7 +246,7 @@ export function FinalStep({ state, dispatch }: { state: AppState; dispatch(a: Ac
           <div className="print-area mx-auto rounded-lg bg-white p-3 shadow-md sm:rounded-none sm:p-8 print:p-0 print:shadow-none">
             <PrintSheet
               {...event}
-              type={settings.type}
+              type={type}
               table={table}
               pageBreakAtBreaks={print.pageBreakAtBreaks}
               logos={state.logos}

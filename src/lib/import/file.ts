@@ -1,5 +1,5 @@
 import Papa from "papaparse";
-import { autoMap } from "./columns";
+import { autoMap, isResultsHeader } from "./columns";
 
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 export const MAX_ROWS = 2000;
@@ -63,9 +63,13 @@ function cellToString(value: unknown): string {
   return String(value).trim();
 }
 
+/** How far down a results header is looked for: the Excel download has the event's title lines above it. */
+const MAX_TITLE_ROWS = 20;
+
 export function toTable(cells: unknown[][]): SheetTable {
   const rows = cells.map((r) => r.map(cellToString));
-  const headerIndex = rows.findIndex((r) => r.some(Boolean));
+  const results = rows.slice(0, MAX_TITLE_ROWS).findIndex(isResultsHeader);
+  const headerIndex = results >= 0 ? results : rows.findIndex((r) => r.some(Boolean));
   if (headerIndex === -1) throw new SpreadsheetError("The file is empty.");
   const headers = rows[headerIndex];
   while (rows.length && !rows[rows.length - 1].some(Boolean)) rows.pop();

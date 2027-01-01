@@ -82,6 +82,62 @@ export function classifyHeader(header: string): FieldKey | null {
   return `s${startNumberOf(header) ?? 1}${field}`;
 }
 
+/** A results file's columns. `private` ones (contact details, birth dates) are never shown. */
+export type ResultField =
+  | "name"
+  | "firstName"
+  | "lastName"
+  | "gender"
+  | "country"
+  | "discipline"
+  | "ap"
+  | "pb"
+  | "time"
+  | "rp"
+  | "card"
+  | "notes"
+  | "points"
+  | "rank"
+  | "private";
+
+/** Classifies a results file's header: the Results and Judge sheets' own headers, and common variants. */
+export function resultField(header: string): ResultField | null {
+  const h = norm(header);
+  if (/^timestamp$|\b(phone|mobile|telephone|birth|dob|medical|address)\b/.test(h)) return "private";
+  if (/^rp\b|^reali[sz]ed performance\b/.test(h)) return "rp";
+  if (/^(card|card colou?r|result)$/.test(h)) return "card";
+  if (/^(notes?|remarks?|comments?|penalty|penalties)$/.test(h)) return "notes";
+  if (/^(points?|pts|score)$/.test(h)) return "points";
+  if (/^(rank|ranking|place)$/.test(h)) return "rank";
+  if (/^(dive )?time$/.test(h)) return "time";
+  if (h === "disc" || h === "disp") return "discipline";
+  const field = headerField(h);
+  switch (field) {
+    case "fullName":
+      return "name";
+    case "email":
+    case "emergencyName":
+    case "emergencyPhone":
+      return "private";
+    case "Discipline":
+      return "discipline";
+    case "Ap":
+      return "ap";
+    case "Pb":
+      return "pb";
+    case "DiveTime":
+      return null;
+    default:
+      return field;
+  }
+}
+
+/** A header row with a name and an RP column: results, not sign-ups. */
+export function isResultsHeader(headers: string[]): boolean {
+  const fields = headers.map(resultField);
+  return fields.includes("rp") && fields.some((f) => f === "name" || f === "firstName" || f === "lastName");
+}
+
 /**
  * First matching column wins for each field. A header that names a start
  * ("Start 2", "Day 2") opens that start's section, even when its field isn't

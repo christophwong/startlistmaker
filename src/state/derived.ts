@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { laneLabel, showLaneColumn, type EditorRow } from "~/components/start-list/rows";
+import { resultColumns, resultsTable } from "~/lib/export/results";
 import { exportTable, sheetColumns, type ExportOptions } from "~/lib/export/table";
 import { schedule, validateStartList } from "~/lib/startlist";
 import { startsOf, type AppState } from "./store";
@@ -32,8 +33,16 @@ export function useStartList(state: AppState) {
     }),
     [settings, print, crew],
   );
-  const table = useMemo(() => exportTable(rows, options), [rows, options]);
+  /** Uploaded results fill the Results sheet in place of the blank form. */
+  const results = print.sheet === "RESULTS" ? state.results : null;
+  const table = useMemo(
+    () =>
+      results
+        ? resultsTable(results, { showStartNumber: options.showStartNumber, columns: options.columns })
+        : exportTable(rows, options),
+    [rows, options, results],
+  );
   /** Every column the shown sheet can have, for the column editor. */
-  const columns = useMemo(() => sheetColumns(rows, options), [rows, options]);
-  return { starts, rows, issues, table, columns };
+  const columns = useMemo(() => (results ? resultColumns(results) : sheetColumns(rows, options)), [rows, options, results]);
+  return { starts, rows, issues, table, columns, results };
 }

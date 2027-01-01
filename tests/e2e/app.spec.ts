@@ -131,7 +131,7 @@ test("judge and results sheets: blank forms from the same list, with their own d
   expect(fs.readFileSync(await judgeCsv.path(), "utf8")).toContain("Diver Name,Sex,Country,Disc,AP,OT,Lane,RP,RESULT,Remarks,Points,Judge");
 
   await page.getByText("Results", { exact: true }).click();
-  await expect(sheet.locator("thead th")).toHaveText(["Diver Name", "Gender", "Country", "Discipline", "AP", "RP", "Card", "Notes", "Points", "Rank"]);
+  await expect(sheet.locator("thead th")).toHaveText(["Diver Name", "Gender", "Country", "DISP", "AP", "RP", "Result", "Remark", "Points", "Rank"]);
   // Stays on the picked sheet after a reload.
   await page.reload();
   await expect(sheet.locator("thead th").last()).toHaveText("Rank");
@@ -142,14 +142,14 @@ test("sheet columns: rename and hide per sheet, in the preview, the CSV and afte
   await goToTab(page, "Print & export");
   const sheet = page.locator(".print-area");
   await page.getByText("Results", { exact: true }).click();
-  await page.getByLabel("Header for RP").fill("Result");
+  await page.getByLabel("Header for RP").fill("Reached");
   await page.getByLabel("Show Rank").uncheck();
   await page.getByLabel("Show #").check();
-  await expect(sheet.locator("thead th")).toHaveText(["#", "Diver Name", "Gender", "Country", "Discipline", "AP", "Result", "Card", "Notes", "Points"]);
+  await expect(sheet.locator("thead th")).toHaveText(["#", "Diver Name", "Gender", "Country", "DISP", "AP", "Reached", "Result", "Remark", "Points"]);
 
   const csv = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download CSV" }).click();
-  expect(fs.readFileSync(await (await csv).path(), "utf8")).toMatch(/#,Diver Name,Gender,Country,Discipline,AP,Result,Card,Notes,Points\r?\n/);
+  expect(fs.readFileSync(await (await csv).path(), "utf8")).toMatch(/#,Diver Name,Gender,Country,DISP,AP,Reached,Result,Remark,Points\r?\n/);
 
   // Each sheet has its own: the athlete sheet is unchanged apart from #, which every sheet shares.
   await page.getByText("Athlete", { exact: true }).click();
@@ -158,7 +158,7 @@ test("sheet columns: rename and hide per sheet, in the preview, the CSV and afte
   await page.getByText("Results", { exact: true }).click();
   await expect(sheet.locator("thead th").last()).toHaveText("Points");
   await page.getByRole("button", { name: "Reset" }).click();
-  await expect(sheet.locator("thead th")).toHaveText(["Diver Name", "Gender", "Country", "Discipline", "AP", "RP", "Card", "Notes", "Points", "Rank"]);
+  await expect(sheet.locator("thead th")).toHaveText(["Diver Name", "Gender", "Country", "DISP", "AP", "RP", "Result", "Remark", "Points", "Rank"]);
 });
 
 test("safety sheet: set names by selecting starts, then print the schedule", async ({ page, isMobile }) => {
@@ -500,6 +500,106 @@ test("logos: header and sponsors on the sheet and in a saved project", async ({ 
   page.once("dialog", (d) => d.accept());
   await page.getByRole("button", { name: "Remove sponsor-b.png" }).click();
   await expect(sponsors).toHaveCount(1);
+});
+
+const RESULTS_CSV = `Diver Name,Gender,Country,Discipline,AP,RP,Card,Notes,Points
+Ana Reef,F,Canada,STA,1:00,2:59,WHITE,ok,35.8
+Bo Kelp,M,China,STA,0:01,3:52,WHITE,ok,46.4
+Ana Reef,F,Canada,DNF,33,125 m,WHITE,ok,62.5
+Bo Kelp,M,China,DYNB,40,101 m,RED,"dqsp,dqother",0
+`;
+const resultsFile = { name: "Cove-Classic-results.csv", mimeType: "text/csv", buffer: Buffer.from(RESULTS_CSV) };
+
+test("after the event: upload results from the home page; they print like the start list, with the remembered logos", async ({ page }) => {
+  // Before the event: a start list with a logo, in a tab that's then closed.
+  await page.goto("/#demo-pool");
+  await goToTab(page, "Print & export");
+  await page.locator("label", { hasText: "+ Header logo" }).locator("input").setInputFiles([
+    { name: "competition.png", mimeType: "image/png", buffer: await png(page, 400, 400, "#15803d") },
+  ]);
+  await page.getByLabel("Size of competition.png").fill("150");
+  await expect(page.locator(".print-area header img")).toHaveCount(1);
+  await page.evaluate(() => sessionStorage.clear());
+  await page.goto("about:blank");
+
+  await page.goto("/");
+  // Only the logo is left of it.
+  await expect(page.getByRole("heading", { name: /From Google Form to official start list/ })).toBeVisible();
+  await page.getByLabel("Results file").setInputFiles(resultsFile);
+
+  const sheet = page.locator(".print-area");
+  await expect(page.getByLabel("Event name")).toHaveValue("Cove Classic");
+  await expect(sheet.locator("thead th")).toHaveText(["Diver Name", "Gender", "Country", "DISP", "AP", "RP", "Result", "Remark", "Points"]);
+  await expect(sheet.locator("tbody tr")).toHaveCount(4);
+  await expect(sheet.locator("tbody tr").nth(2).locator("td")).toHaveText(["Ana Reef", "F", "Canada", "DNF", "33", "125 m", "WHITE", "ok", "62.5"]);
+  await expect(sheet.locator("tbody tr").nth(3).locator("td").nth(7)).toHaveText("dqsp,dqother");
+  await expect(sheet.locator("header img")).toHaveCount(1);
+  await expect(page.getByLabel("Size of competition.png")).toHaveValue("150");
+  await expect(page.getByRole("navigation", { name: "Workspace" }).getByRole("button", { name: "Start list" })).toBeDisabled();
+
+  await page.getByRole("checkbox", { name: "Show Gender" }).uncheck();
+  await expect(sheet.locator("thead th")).toHaveCount(8);
+
+  const csv = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download CSV" }).click();
+  const download = await csv;
+  expect(download.suggestedFilename()).toBe("Cove-Classic-results.csv");
+  expect(fs.readFileSync(await download.path(), "utf8")).toContain("Ana Reef,Canada,STA,1:00,2:59,WHITE,ok,35.8");
+
+  await page.reload();
+  await expect(sheet.locator("tbody tr")).toHaveCount(4);
+  await clearAllData(page);
+  expect(await page.evaluate(() => [sessionStorage.length, localStorage.length])).toEqual([0, 0]);
+});
+
+test("results: type a custom remark or a common code; it prints as written and can be undone", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel("Results file").setInputFiles(resultsFile);
+  const remark = (row: number) => page.locator(".print-area tbody tr").nth(row).locator("td").nth(7);
+  const editor = page.getByRole("dialog", { name: "Edit remarks" });
+
+  await page.getByRole("button", { name: "Edit remarks", exact: true }).click();
+  await expect(editor.getByLabel(/^Remark for /)).toHaveCount(4);
+  await editor.getByLabel("Remark for Ana Reef, STA").fill("Mask off late; video reviewed");
+  await editor.getByLabel("Remark for Ana Reef, STA").press("Enter");
+  await expect(remark(0)).toHaveText("Mask off late; video reviewed");
+  // Closing with Escape keeps what was just typed.
+  await editor.getByLabel("Remark for Bo Kelp, DYNB").fill("dqbo");
+  await page.keyboard.press("Escape");
+  await expect(editor).toBeHidden();
+  await expect(remark(3)).toHaveText("dqbo");
+  await expect(page.getByText(/to check in the results file/)).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(remark(3)).toHaveText("dqsp,dqother");
+  await page.reload();
+  await expect(remark(0)).toHaveText("Mask off late; video reviewed");
+});
+
+test("results beside a start list: the filled-in Excel download comes back on the Results sheet, and the blank form returns", async ({ page }) => {
+  await page.goto("/");
+  await paste(page, "Name\tDiscipline\tAP\nAna Reef\tDNF\t33\nBo Kelp\tDYNB\t40");
+  await goToTab(page, "Print & export");
+  await page.getByText("Results", { exact: true }).click();
+  const sheet = page.locator(".print-area");
+  const upload = page.getByLabel("Upload filled-in results");
+
+  // The form uploaded before anything was filled in.
+  const blank = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download Excel" }).click();
+  const buffer = fs.readFileSync(await (await blank).path());
+  await upload.setInputFiles({ name: "r.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer });
+  await expect(page.getByRole("alert")).toContainText("The RP column is empty.");
+
+  await upload.setInputFiles({ ...resultsFile, buffer: Buffer.from("Diver Name,Discipline,AP,RP\nAna Reef,DNF,33,50\nBo Kelp,DYNB,40,\n") });
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(sheet.locator("tbody tr").first().locator("td").nth(3)).toHaveText("50 m");
+  await expect(page.getByText("Bo Kelp, DYNB: RP is missing.")).toBeVisible();
+
+  await page.getByRole("button", { name: "Back to the blank form" }).click();
+  await expect(sheet.locator("thead th").last()).toHaveText("Rank");
+  await goToTab(page, "Start list");
+  await expect(page.getByText(/^2 starts/)).toBeVisible();
 });
 
 test("drag a start onto another row to move it", async ({ page }) => {

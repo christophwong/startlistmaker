@@ -139,9 +139,30 @@ function columns(o: ExportOptions, rows: ScheduledRow[]): Column[] {
       ];
     }
     case "RESULTS":
-      return [name, gender("Gender"), country, discipline("Discipline"), ap, ...blank("RP", "Card", "Notes", "Points", "Rank")];
+      return [
+        name,
+        gender("Gender"),
+        country,
+        discipline(RESULT_HEADERS.discipline),
+        ap,
+        ...(["rp", "card", "notes", "points", "rank"] as const).map((id) => ({ id, header: RESULT_HEADERS[id] })),
+      ];
   }
 }
+
+/** The Results sheet's headings, blank or filled from a file, as on the ECAC results sheet of 1 Nov 2026. */
+export const RESULT_HEADERS = {
+  name: "Diver Name",
+  gender: "Gender",
+  country: "Country",
+  discipline: "DISP",
+  ap: "AP",
+  rp: "RP",
+  card: "Result",
+  notes: "Remark",
+  points: "Points",
+  rank: "Rank",
+} as const;
 
 const allColumns = (o: ExportOptions, rows: ScheduledRow[]): Column[] => [
   ...(o.showStartNumber ? [{ id: "number", header: "#", cell: (_: Start, n: number) => String(n) }] : []),

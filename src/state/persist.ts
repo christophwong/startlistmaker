@@ -17,17 +17,21 @@ import { downloadText } from "~/lib/export/files";
 import { fileBase, MAX_HEADER } from "~/lib/export/table";
 import { FIELD_KEYS, type FieldKey } from "~/lib/import/columns";
 import { MAX_ROWS } from "~/lib/import/file";
+import { MAX_RESULT_CELL, MAX_RESULT_COLUMNS, MAX_RESULT_WARNINGS } from "~/lib/import/results";
 import { THEME_KEY } from "~/theme";
-import { formDays, importKey, initialState, upgradeOneDaySave, type AppState } from "./store";
+import { formDays, importKey, initialState, newDay, upgradeOneDaySave, type AppState } from "./store";
 
 /**
  * Session persistence and project files. Everything stays in this browser:
  * sessionStorage by default (gone when the tab closes), localStorage only
- * when the user ticks "Remember on this device". Anything read back, from
+ * when the user ticks "Remember on this device". The logos are the exception:
+ * they hold nothing about athletes, and organizers need the same ones for the
+ * next sheet, so they're always kept on the device. Anything read back, from
  * storage or a project file, is validated before it becomes state.
  */
 
 const STATE_KEY = "startlistmaker.state.v1";
+const LOGOS_KEY = "startlistmaker.logos.v1";
 const REMEMBER_KEY = "startlistmaker.remember";
 export const PROJECT_APP = "startlistmaker";
 /** 2: two-day forms keep both days (older versions can't open these). */
@@ -113,6 +117,16 @@ const crew = z.object({
   shape: z.nullable(z.object({ groups: int(0, MAX_ROWS * 2), lanes: int(1, 10) })),
 });
 
+const results = z.nullable(
+  z.object({
+    filename: str(MAX_RESULT_CELL),
+    type: z.enum(["POOL", "DEPTH"]),
+    columns: list(z.object({ id: z.string().check(z.regex(/^[A-Za-z0-9]{1,20}$/)), header: str(200) }), MAX_RESULT_COLUMNS),
+    rows: list(list(str(MAX_RESULT_CELL), MAX_RESULT_COLUMNS), MAX_ROWS),
+    warnings: list(str(MAX_RESULT_CELL), MAX_RESULT_WARNINGS),
+  }),
+);
+
 const fieldKey = z.enum(FIELD_KEYS as [FieldKey, ...FieldKey[]]);
 
 const stateSchema = z.object({
@@ -130,7 +144,7 @@ const stateSchema = z.object({
   inferred: list(fieldKey, FIELD_KEYS.length),
   twoDay: z.boolean(),
   day,
-  otherDay: z.nullable(z.object({ settings, entries, manualOrder: z.boolean(), date: str(20), crew })),
+  otherDay: z.nullable(z.object({ settings, entries, manualOrder: z.boolean(), date: str(20), crew, results })),
   maxStarts: z.union([z.literal(1), z.literal(2)]),
   registrations: list(
     z.object({
@@ -155,6 +169,7 @@ const stateSchema = z.object({
   settings,
   entries,
   crew,
+  results,
   nextId: int(1, Number.MAX_SAFE_INTEGER),
   manualOrder: z.boolean(),
   print: z.object({
@@ -173,6 +188,13 @@ const stateSchema = z.object({
   }),
   logos,
 });
+
+/**
+ * Not in the saved state or a project. Undo history and the last notice
+ * belong to the session that made them; the remembered logos have a key of
+ * their own.
+ */
+const NOT_SAVED = { history: [], notice: null, savedLogos: [] } satisfies Partial<AppState>;
 
 /** A logo saved with an S/M/L size and no sheets prints as it did then. */
 function upgradeLogo(raw: unknown): unknown {
@@ -199,12 +221,13 @@ export function parseState(value: unknown): AppState | null {
     settings: { ...initialState.settings, ...v.settings },
     print: { ...initialState.print, ...v.print },
     logos: Array.isArray(v.logos) ? v.logos.map(upgradeLogo) : (v.logos ?? initialState.logos),
-    // Saved before judge and safety names, or before later settings (country format, first lanes).
+    // Saved before judge and safety names, results, or later settings (country format, first lanes).
     otherDay: v.otherDay
       ? {
           ...v.otherDay,
           settings: { ...initialState.settings, ...v.otherDay.settings },
           crew: v.otherDay.crew ?? emptyCrew(),
+          results: v.otherDay.results ?? null,
         }
       : null,
   };
@@ -212,20 +235,15 @@ export function parseState(value: unknown): AppState | null {
   if (v.importedKey === undefined && merged.registrations.length) merged.importedKey = importKey(merged);
   const result = stateSchema.safeParse(merged);
   if (!result.success) return null;
-  // Undo history and the last notice belong to the session that made them.
-  const state = { ...result.data, history: [], notice: null } as AppState;
+  const state = { ...result.data, ...NOT_SAVED } as AppState;
   // Saved when a two-day form was built one day at a time: open it with both days.
   if (v.twoDay !== undefined || !formDays(state.source)) return state;
   if (!state.registrations.length) {
-    return {
-      ...state,
-      twoDay: true,
-      otherDay: { settings: state.settings, entries: [], manualOrder: false, date: "", crew: emptyCrew() },
-    };
+    return { ...state, twoDay: true, otherDay: newDay(state.settings, "") };
   }
   const use = (value as { use?: unknown }).use === 2 ? 2 : 1;
   const upgraded = stateSchema.safeParse(upgradeOneDaySave(state, use));
-  return upgraded.success ? ({ ...upgraded.data, history: [], notice: null } as AppState) : null;
+  return upgraded.success ? ({ ...upgraded.data, ...NOT_SAVED } as AppState) : null;
 }
 
 function storage(kind: "local" | "session"): Storage | null {
@@ -271,9 +289,39 @@ export function loadState(): AppState | null {
   return null;
 }
 
+/** The logos kept on this device, or null when there are none (or they can't be read). */
+function loadLogos(): Logo[] | null {
+  try {
+    const raw = storage("local")?.getItem(LOGOS_KEY);
+    const result = raw ? logos.safeParse(JSON.parse(raw)) : null;
+    return result?.success ? (result.data as Logo[]) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Keeps the logos for the next list, whether or not "Remember on this device" is on. */
+export function saveLogos(saved: Logo[]) {
+  try {
+    const s = storage("local");
+    if (saved.length) s?.setItem(LOGOS_KEY, JSON.stringify(saved));
+    else s?.removeItem(LOGOS_KEY);
+  } catch {
+    // Quota exceeded or blocked: the logos last as long as the list does.
+  }
+}
+
+/** What the page opens with: the work in progress, if any, and the remembered logos. */
+export function openingState(): AppState {
+  const state = loadState() ?? initialState;
+  // Work saved before logos were remembered on their own still has its logos.
+  return { ...state, savedLogos: loadLogos() ?? state.logos };
+}
+
 export function saveState(state: AppState, remember: boolean) {
   try {
-    const json = state.step === "start" && !state.source && !state.registrations.length ? null : JSON.stringify(stored(state));
+    const empty = state.step === "start" && !state.source && !state.registrations.length && !state.results;
+    const json = empty ? null : JSON.stringify(stored(state));
     for (const kind of ["session", "local"] as const) {
       const s = storage(kind);
       if (!s) continue;
@@ -289,17 +337,15 @@ export function saveState(state: AppState, remember: boolean) {
 export function clearStorage() {
   for (const kind of ["session", "local"] as const) {
     try {
-      storage(kind)?.removeItem(STATE_KEY);
-      storage(kind)?.removeItem(REMEMBER_KEY);
-      storage(kind)?.removeItem(THEME_KEY);
+      for (const key of [STATE_KEY, LOGOS_KEY, REMEMBER_KEY, THEME_KEY]) storage(kind)?.removeItem(key);
     } catch {
       // ignore
     }
   }
 }
 
-/** What's kept: everything but the undo history and the toast. */
-const stored = ({ history: _h, notice: _n, ...rest }: AppState) => rest;
+/** What's kept: everything but NOT_SAVED. */
+const stored = ({ history: _h, notice: _n, savedLogos: _l, ...rest }: AppState) => rest;
 
 export function toProjectJson(state: AppState): string {
   return JSON.stringify({ app: PROJECT_APP, version: PROJECT_VERSION, savedAt: new Date().toISOString(), state: stored(state) }, null, 1);
@@ -307,7 +353,8 @@ export function toProjectJson(state: AppState): string {
 
 /** Save project: downloads the state as `<event name>.startlist.json`. */
 export function downloadProject(state: AppState) {
-  const name = state.event.name || state.source?.filename.replace(/\.[^.]+$/, "") || "start-list";
+  const file = state.source ?? state.results;
+  const name = state.event.name || file?.filename.replace(/\.[^.]+$/, "") || "start-list";
   downloadText(`${fileBase(name)}.startlist.json`, toProjectJson(state), "application/json");
 }
 
@@ -328,5 +375,6 @@ export function fromProjectJson(text: string): AppState {
   const state = parseState(d.state);
   if (!state) throw new ProjectError("The project file is damaged or incomplete.");
   const hasList = state.entries.length || state.otherDay?.entries.length;
-  return { ...state, step: hasList || state.source ? "list" : state.registrations.length ? "data" : "start" };
+  const step = hasList || state.source ? "list" : state.registrations.length ? "data" : state.results ? "final" : "start";
+  return { ...state, step };
 }

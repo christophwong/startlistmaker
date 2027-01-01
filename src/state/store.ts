@@ -8,7 +8,9 @@ import { autoMap, dayLabels, hasStart2, missingRequired, selectStart, type Field
 import { detectCompetitionType, detectMaxStarts } from "~/lib/import/detect";
 import type { NamedSheet, SheetTable } from "~/lib/import/file";
 import { inferColumns, suggestEventName } from "~/lib/import/infer";
-import { parseRows, type ParsedRow } from "~/lib/import/rows";
+import { remarkRows, setRemark } from "~/lib/import/remarks";
+import { resultKeys, suggestResultsName, type Results } from "~/lib/import/results";
+import { athleteKey, parseRows, type ParsedRow } from "~/lib/import/rows";
 import {
   checkRows,
   emptyRow,
@@ -92,6 +94,7 @@ export interface DayList {
   /** YYYY-MM-DD, or "" */
   date: string;
   crew: Crew;
+  results: Results | null;
 }
 
 /** What just happened, shown in a toast; `undo` offers to take it back. */
@@ -129,12 +132,23 @@ export interface AppState {
   entries: Entry[];
   /** The day's judge and safety names, by OT group and zone. */
   crew: Crew;
+  /**
+   * The day's uploaded results, printed on the Results sheet. A finished list
+   * of its own: it needs no start list and changes nothing on one.
+   */
+  results: Results | null;
   nextId: number;
   /** Order changed by hand since the last generate or sort. */
   manualOrder: boolean;
   print: PrintOptions;
   /** Header and sponsor logos; kept, like the event details, when a new file is loaded. */
   logos: Logo[];
+  /**
+   * The logos last used, which every new list starts with. Kept on this device
+   * on their own (persist.ts), not in the saved state or the project file.
+   * Differs from `logos` only after opening a project that has none.
+   */
+  savedLogos: Logo[];
   /** States before each undoable change, newest last. Not saved. */
   history: AppState[];
   /** Not saved. */
@@ -159,10 +173,12 @@ export const initialState: AppState = {
   settings: { ...defaultSettings("POOL"), timeFormat: DEFAULT_TIME_FORMAT, countryFormat: "CODE" },
   entries: [],
   crew: emptyCrew(),
+  results: null,
   nextId: 1,
   manualOrder: false,
   print: { sheet: "ATHLETES", showWarmup: true, showCheckIn: true, showStartNumber: false, pageBreakAtBreaks: false, columns: {}, yardGuide: DEFAULT_YARD_GUIDE },
   logos: [],
+  savedLogos: [],
   history: [],
   notice: null,
 };
@@ -201,6 +217,12 @@ export type Action =
   | { type: "updateLogo"; id: string; patch: Partial<Pick<Logo, "place" | "scale" | "sheets">> }
   | { type: "moveLogo"; id: string; by: -1 | 1 }
   | { type: "removeLogo"; id: string }
+  /** A filled-in results file, for the Results sheet. */
+  | { type: "results"; results: Results }
+  /** Any text the organizer types as a result's remark. */
+  | { type: "remark"; row: number; text: string }
+  /** Back to the blank results form. */
+  | { type: "clearResults" }
   | { type: "step"; step: Step }
   | { type: "demo"; filename: string; table: SheetTable; event: EventInfo }
   | { type: "restore"; state: AppState }
@@ -277,10 +299,21 @@ export const otherOf = (day: Day): Day => (day === 1 ? 2 : 1);
 /** A day's list, whether it's on screen or not. */
 export function dayList(state: AppState, day: Day): DayList | null {
   if (day === state.day) {
-    return { settings: state.settings, entries: state.entries, manualOrder: state.manualOrder, date: state.event.date, crew: state.crew };
+    const { settings, entries, manualOrder, event, crew, results } = state;
+    return { settings, entries, manualOrder, date: event.date, crew, results };
   }
   return state.otherDay;
 }
+
+/** An empty list for a day that isn't built yet. */
+export const newDay = (settings: Settings, date: string): DayList => ({
+  settings,
+  entries: [],
+  manualOrder: false,
+  date,
+  crew: emptyCrew(),
+  results: null,
+});
 
 /** The day after a YYYY-MM-DD date, or "" for no date. */
 export function nextDate(date: string): string {
@@ -300,6 +333,7 @@ function switchDay(state: AppState, day: Day): AppState {
     entries: other.entries,
     manualOrder: other.manualOrder,
     crew: other.crew,
+    results: other.results,
     event: { ...state.event, date: other.date },
     otherDay: dayList(state, state.day),
   };
@@ -332,6 +366,60 @@ function withType(state: AppState, type: CompetitionType): AppState {
   };
 }
 
+/** Sheet options are kept, but after showing results a new list opens on its athlete sheet again. */
+const printForNewList = (state: AppState): PrintOptions =>
+  state.results ? { ...state.print, sheet: "ATHLETES" } : state.print;
+
+/** Only results, without a start list (uploaded from the home page after the event). */
+export const resultsOnly = (state: AppState) => !!state.results && !state.source && !state.registrations.length;
+
+/** How many of the results are starts on `day`. */
+function resultMatches(state: AppState, results: Results, day: Day): number {
+  const starts = new Set(startsOf({ ...state, day }).map((s) => `${athleteKey(s)}|${s.discipline}`));
+  return resultKeys(results).filter((k) => starts.has(k)).length;
+}
+
+/** True when a start list is loaded and none of the results are on it: probably another competition's. */
+export const resultsUnrelated = (state: AppState, results: Results) =>
+  state.registrations.length > 0 && resultMatches(state, results, state.day) === 0;
+
+/**
+ * Results go beside the start list, which stays as it is. A demo's made-up
+ * list makes way for them. On a two-day form they go to the day they match.
+ */
+function loadResults(state: AppState, results: Results): AppState {
+  let base = state;
+  if (state.demo) {
+    const { timeFormat, countryFormat } = state.settings;
+    base = {
+      ...initialState,
+      print: state.print,
+      savedLogos: state.savedLogos,
+      settings: { ...initialState.settings, timeFormat, countryFormat },
+    };
+  }
+  if (!base.source && !base.registrations.length) {
+    const suggested = !base.event.name || base.nameFromFile ? suggestResultsName(results.filename) : "";
+    base = {
+      ...withType(base, results.type),
+      logos: base.savedLogos,
+      event: suggested ? { ...base.event, name: suggested } : base.event,
+      nameFromFile: !!suggested || base.nameFromFile,
+    };
+  } else if (base.otherDay) {
+    const other = otherOf(base.day);
+    if (resultMatches(base, results, other) > resultMatches(base, results, base.day)) base = switchDay(base, other);
+  }
+  const n = results.rows.length;
+  return {
+    ...base,
+    results,
+    print: { ...base.print, sheet: "RESULTS" },
+    step: "final",
+    notice: { text: `Read ${n} result${n === 1 ? "" : "s"}${base.twoDay ? ` for Day ${base.day}` : ""}.`, undo: false },
+  };
+}
+
 function loadSource(state: AppState, source: Source): AppState {
   const found = inferColumns(source.table.headers, source.table.rows, autoMap(source.table.headers));
   const type = detectCompetitionType(source.table.rows, found.mapping);
@@ -342,13 +430,14 @@ function loadSource(state: AppState, source: Source): AppState {
   const suggested = !state.event.name || state.nameFromFile ? suggestEventName(source.filename) : "";
   return {
     ...initialState,
-    print: state.print,
+    print: printForNewList(state),
     event: suggested ? { ...state.event, name: suggested } : state.event,
     nameFromFile: !!suggested || (state.nameFromFile && !state.event.name),
-    logos: state.logos,
+    logos: state.savedLogos,
+    savedLogos: state.savedLogos,
     settings,
     twoDay,
-    otherDay: twoDay ? { settings, entries: [], manualOrder: false, date: nextDate(state.event.date), crew: emptyCrew() } : null,
+    otherDay: twoDay ? newDay(settings, nextDate(state.event.date)) : null,
     step: "list",
     source,
     mapping: found.mapping,
@@ -507,13 +596,7 @@ export function upgradeOneDaySave(state: AppState, use: Day): AppState {
     registrations,
     entries,
     importedKey: fresh.importedKey,
-    otherDay: {
-      settings: state.settings,
-      entries: [],
-      manualOrder: false,
-      date: use === 1 ? nextDate(state.event.date) : "",
-      crew: emptyCrew(),
-    },
+    otherDay: newDay(state.settings, use === 1 ? nextDate(state.event.date) : ""),
   };
   const other = otherOf(use);
   const more = withIds(upgraded.nextId, generateEntries(startsOf({ ...upgraded, day: other }), state.settings));
@@ -589,8 +672,9 @@ function apply(state: AppState, action: Action): AppState {
         ...initialState,
         settings: state.settings,
         event: state.event,
-        print: state.print,
-        logos: state.logos,
+        print: printForNewList(state),
+        logos: state.savedLogos,
+        savedLogos: state.savedLogos,
         step: "data",
         maxStarts: 1,
         registrations: [emptyRow("n1")],
@@ -677,8 +761,13 @@ function apply(state: AppState, action: Action): AppState {
     case "crew":
       return { ...state, crew: action.edit(state.crew, `c${state.nextId}`), nextId: state.nextId + 1 };
     case "addLogos": {
+      // Remembered logos bring ids from an earlier list, whose numbering this one doesn't know.
+      const taken = new Set(state.logos.map((l) => l.id));
       let nextId = state.nextId;
-      const added = action.logos.map((l) => ({ ...l, id: `l${nextId++}` }));
+      const added = action.logos.map((l) => {
+        while (taken.has(`l${nextId}`)) nextId++;
+        return { ...l, id: `l${nextId++}` };
+      });
       return { ...state, logos: [...state.logos, ...added], nextId };
     }
     case "updateLogo": {
@@ -693,14 +782,27 @@ function apply(state: AppState, action: Action): AppState {
       return { ...state, logos: moveWithinPlace(state.logos, action.id, action.by) };
     case "removeLogo":
       return { ...state, logos: state.logos.filter((l) => l.id !== action.id) };
+    case "results":
+      return loadResults(state, action.results);
+    case "remark": {
+      const results = state.results && setRemark(state.results, action.row, action.text);
+      if (!results || results === state.results) return state;
+      return { ...state, results, notice: { text: `Remark changed for ${remarkRows(results)[action.row].name}.`, undo: true } };
+    }
+    case "clearResults":
+      return { ...state, results: null, notice: { text: "Back to the blank form.", undo: true } };
     case "step":
       return { ...state, step: action.step };
     case "demo": {
-      const loaded = loadSource({ ...initialState, settings: state.settings, event: action.event }, { filename: action.filename, table: action.table });
+      const { settings, savedLogos } = state;
+      const loaded = loadSource({ ...initialState, settings, savedLogos, event: action.event }, { filename: action.filename, table: action.table });
       return { ...build({ ...loaded, nameFromFile: false }), demo: true };
     }
-    case "restore":
-      return { ...action.state, history: [], notice: null };
+    case "restore": {
+      // A project without logos opens as it was saved, but doesn't make the device forget them.
+      const savedLogos = action.state.logos.length ? action.state.logos : state.savedLogos;
+      return { ...action.state, savedLogos, history: [], notice: null };
+    }
     case "dismiss":
       return state.notice ? { ...state, notice: null } : state;
     case "undo":
@@ -712,7 +814,7 @@ function apply(state: AppState, action: Action): AppState {
 const eachDayStarts = (state: AppState) =>
   ([1, 2] as const).slice(0, state.twoDay ? 2 : 1).reduce((n, d) => n + startsOf({ ...state, day: d }).length, 0);
 
-/** Changes that move starts around (or rebuild the lists): they can be undone. */
+/** Changes that move starts around (or rebuild the lists), or to uploaded results: they can be undone. */
 const UNDOABLE = new Set<Action["type"]>([
   "mapping",
   "competition",
@@ -724,9 +826,13 @@ const UNDOABLE = new Set<Action["type"]>([
   "generate",
   "append",
   "sortColumn",
+  "remark",
+  "clearResults",
 ]);
+/** The logos as they are after these are the ones to remember for the next list. */
+const LOGO_ACTIONS = new Set<Action["type"]>(["addLogos", "updateLogo", "moveLogo", "removeLogo"]);
 /** These leave the undo history alone; any other change ends it, so Undo can't skip over newer work. */
-const NEUTRAL = new Set<Action["type"]>(["step", "print", "dismiss", "event", "addLogos", "updateLogo", "moveLogo", "removeLogo"]);
+const NEUTRAL = new Set<Action["type"]>(["step", "print", "dismiss", "event", ...LOGO_ACTIONS]);
 const MAX_HISTORY = 20;
 
 export function reducer(state: AppState, action: Action): AppState {
@@ -739,11 +845,12 @@ export function reducer(state: AppState, action: Action): AppState {
     if (!prev) return state;
     const history = state.history.slice(0, -1);
     // The screen, event details, sheet options and logos stay as they are; the rest is as it was.
-    const { step, event, nameFromFile, print, logos } = state;
-    return { ...prev, step, event, nameFromFile, print, logos, history, notice: { text: "Undone.", undo: history.length > 0 } };
+    const { step, event, nameFromFile, print, logos, savedLogos } = state;
+    return { ...prev, step, event, nameFromFile, print, logos, savedLogos, history, notice: { text: "Undone.", undo: history.length > 0 } };
   }
-  const next = apply(state, action);
-  if (next === state) return state;
+  const applied = apply(state, action);
+  if (applied === state) return state;
+  const next = LOGO_ACTIONS.has(action.type) ? { ...applied, savedLogos: applied.logos } : applied;
   if (UNDOABLE.has(action.type)) {
     const snapshot = { ...state, history: [], notice: null };
     const notice = next.notice !== state.notice ? next.notice : { text: "Done.", undo: true };
@@ -775,6 +882,7 @@ export function reachable(state: AppState, step: Step): boolean {
     case "list":
       return !!state.source || state.registrations.length > 0;
     case "final":
+      return !!state.results || !!state.otherDay?.results || reachable(state, "officials");
     case "officials":
       return state.entries.length > 0 || !!state.otherDay?.entries.length;
   }

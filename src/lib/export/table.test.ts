@@ -60,7 +60,9 @@ describe("sheet kinds", () => {
 
   it("results sheet: no times or zone, RP to Rank blank", () => {
     const t = exportTable(rows, { ...opts, sheet: "RESULTS", showLane: true, showStartNumber: true });
-    expect(t.header).toEqual(["#", "Diver Name", "Gender", "Country", "Discipline", "AP", "RP", "Card", "Notes", "Points", "Rank"]);
+    expect(t.header).toEqual(["#", "Diver Name", "Gender", "Country", "DISP", "AP", "RP", "Result", "Remark", "Points", "Rank"]);
+    // Saved column choices are kept by id, whatever the heading.
+    expect(t.ids.slice(-4)).toEqual(["card", "notes", "points", "rank"]);
     expect(t.blank).toEqual([...Array(6).fill(false), ...Array(5).fill(true)]);
     expect(t.rows[3]).toMatchObject({ cells: ["3", "Diver Athlete03", "M", "=HYPERLINK(\"http://x\")", "FIM", "46", "", "", "", "", ""] });
   });
@@ -68,7 +70,7 @@ describe("sheet kinds", () => {
   it("blank columns are empty cells in the CSV", () => {
     const csv = toCsv(exportTable(rows, { ...opts, sheet: "RESULTS" }));
     const parsed = Papa.parse<string[]>(csv.replace(/^﻿/, "")).data;
-    expect(parsed[0].slice(-5)).toEqual(["RP", "Card", "Notes", "Points", "Rank"]);
+    expect(parsed[0].slice(-5)).toEqual(["RP", "Result", "Remark", "Points", "Rank"]);
     expect(parsed[1].slice(-5)).toEqual(["", "", "", "", ""]);
   });
 
@@ -97,8 +99,8 @@ describe("renamed and hidden columns", () => {
   });
 
   it("blank columns keep their writing space when renamed", () => {
-    const t = exportTable(rows, { ...opts, sheet: "RESULTS", columns: { rp: { label: "Result" }, rank: { hidden: true } } });
-    expect(t.header.slice(-4)).toEqual(["Result", "Card", "Notes", "Points"]);
+    const t = exportTable(rows, { ...opts, sheet: "RESULTS", columns: { rp: { label: "Reached" }, rank: { hidden: true } } });
+    expect(t.header.slice(-4)).toEqual(["Reached", "Result", "Remark", "Points"]);
     expect(t.blank.slice(-4)).toEqual([true, true, true, true]);
   });
 
@@ -112,7 +114,7 @@ describe("renamed and hidden columns", () => {
       "number", "name", "gender", "country", "discipline", "ap", "time", "ot", "wt", "checkIn",
     ]);
     expect(sheetColumns(rows, { ...opts, sheet: "RESULTS", columns: { rp: { hidden: true } } }).map((c) => c.header)).toEqual([
-      "#", "Diver Name", "Gender", "Country", "Discipline", "AP", "RP", "Card", "Notes", "Points", "Rank",
+      "#", "Diver Name", "Gender", "Country", "DISP", "AP", "RP", "Result", "Remark", "Points", "Rank",
     ]);
   });
 });

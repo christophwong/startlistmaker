@@ -55,7 +55,18 @@ const SHEET_ORDER = Object.keys(SHEETS) as SheetKind[];
  * the list, each ticked for the sheets it prints on (the one previewed is
  * `sheet`). Images are read and re-encoded in this browser.
  */
-export function LogosEditor({ logos, sheet, dispatch }: { logos: Logo[]; sheet: SheetKind; dispatch(a: Action): void }) {
+export function LogosEditor({
+  logos,
+  saved,
+  sheet,
+  dispatch,
+}: {
+  logos: Logo[];
+  /** The ones remembered on this device, offered when this list has none (a project saved without logos). */
+  saved: Logo[];
+  sheet: SheetKind;
+  dispatch(a: Action): void;
+}) {
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
 
@@ -98,9 +109,15 @@ export function LogosEditor({ logos, sheet, dispatch }: { logos: Logo[]; sheet: 
     <div className="space-y-3">
       <p className="text-sm text-muted">
         Competition and AIDA logos go beside the title. Sponsor logos go after the list, on the last page. Tick “On{" "}
-        {SHEETS[sheet].label.toLowerCase()} sheet” for the logos this sheet prints.
+        {SHEETS[sheet].label.toLowerCase()} sheet” for the logos this sheet prints. They're remembered on this device for your
+        next list.
       </p>
       <div className="flex flex-wrap items-center gap-2">
+        {logos.length === 0 && saved.length > 0 && (
+          <Button size="sm" onClick={() => dispatch({ type: "addLogos", logos: saved.map(({ id: _, ...l }) => l) })}>
+            Use your last {saved.length === 1 ? "logo" : `${saved.length} logos`}
+          </Button>
+        )}
         <AddButton label="+ Header logo" multiple onFiles={(f) => void add(f, headerPlace)} />
         <AddButton label="+ Sponsor logos" multiple onFiles={(f) => void add(f, () => "SPONSORS")} />
         {busy && <span className="text-sm text-muted">Adding…</span>}

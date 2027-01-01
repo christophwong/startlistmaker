@@ -1,9 +1,11 @@
 import { useState, type DragEvent } from "react";
 import { DemoPicker } from "~/components/demo-picker";
 import { FileUploadIcon, UploadIcon } from "~/components/icons";
+import { RESULTS_ACCEPT } from "~/components/results-upload";
 import { SampleDownloads } from "~/components/sample-downloads";
 import { Alert, Button, cx } from "~/components/ui";
 import { parsePasted, readSpreadsheet, SpreadsheetError, type SheetTable, type Workbook } from "~/lib/import/file";
+import { findResults, readResults } from "~/lib/import/results";
 import { loadSample, type SampleKind, type SampleStarts } from "~/samples";
 import { fromProjectJson, ProjectError } from "~/state/persist";
 import type { Action, AppState } from "~/state/store";
@@ -45,6 +47,9 @@ export function StartStep({ dispatch, onHelp }: { dispatch(a: Action): void; onH
   const accept = (filename: string, table: SheetTable | Workbook) => {
     if (!table.rows.length) return setError("The file has a header row but no athletes under it.");
     setError(null);
+    // Results dropped in the sign-ups box: read as sign-ups, an athlete's two dives would count as a resubmission.
+    const results = findResults(filename, table);
+    if (results) return dispatch({ type: "results", results });
     const sheets = "sheets" in table ? { sheets: table.sheets, sheet: table.sheet } : {};
     dispatch({ type: "load", filename, table: { headers: table.headers, rows: table.rows }, ...sheets });
   };
@@ -60,6 +65,16 @@ export function StartStep({ dispatch, onHelp }: { dispatch(a: Action): void; onH
       accept(file.name, await readSpreadsheet(file));
     } catch (e) {
       setError(e instanceof SpreadsheetError || e instanceof ProjectError ? e.message : "This isn't a CSV or Excel file.");
+    }
+  };
+  const readResultsFile = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      const results = await readResults(file);
+      setError(null);
+      dispatch({ type: "results", results });
+    } catch (e) {
+      setError(e instanceof SpreadsheetError ? e.message : "This isn't a CSV or Excel file.");
     }
   };
   const readPaste = () => {
@@ -84,14 +99,14 @@ export function StartStep({ dispatch, onHelp }: { dispatch(a: Action): void; onH
     void readFile(e.dataTransfer.files[0]);
   };
 
-  const fileInput = (label: string, accept: string) => (
+  const fileInput = (label: string, accept: string, read = readFile) => (
     <input
       type="file"
       accept={accept}
       className="sr-only"
       aria-label={label}
       onChange={(e) => {
-        void readFile(e.target.files?.[0]);
+        void read(e.target.files?.[0]);
         e.target.value = "";
       }}
     />
@@ -159,6 +174,16 @@ export function StartStep({ dispatch, onHelp }: { dispatch(a: Action): void; onH
                 </Button>
               </div>
             )}
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-line-soft pt-3">
+              <div>
+                <p className="text-sm font-semibold">Competition over?</p>
+                <p className="text-[13px] text-muted">Get your results on a sheet like the start list.</p>
+              </div>
+              <label className={cx(secondary, "cursor-pointer px-3.5 has-focus-visible:outline-2 has-focus-visible:outline-accent")}>
+                Upload results
+                {fileInput("Results file", RESULTS_ACCEPT, readResultsFile)}
+              </label>
+            </div>
           </div>
 
           {error && <Alert tone="error">{error}</Alert>}

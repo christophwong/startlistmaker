@@ -30,6 +30,17 @@ for (const theme of ["light", "dark"] as const) {
       found.push(...(await violations(page, name)));
     }
 
+    // The Results sheet with its upload, then with results on it.
+    await page.getByText("Results", { exact: true }).click();
+    const csv = "Diver Name,Discipline,AP,RP,Card\nAna Reef,FIM,20,,WHITE\nBo Kelp,CWT,30,31,WHITE";
+    await page.getByLabel("Upload filled-in results").setInputFiles({ name: "r.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+    await expect(page.locator(".print-area")).toContainText("31 m");
+    found.push(...(await violations(page, "results")));
+    await page.getByRole("button", { name: "Edit remarks", exact: true }).click();
+    await page.getByText("Common codes", { exact: true }).click();
+    found.push(...(await violations(page, "remarks")));
+    await page.getByRole("button", { name: "Done" }).click();
+
     if ((page.viewportSize()?.width ?? 1280) < 768) await page.getByRole("button", { name: "Menu" }).click();
     await page.getByRole("button", { name: "Help" }).click();
     await expect(page.getByRole("dialog", { name: "Help" })).toBeVisible();

@@ -13,6 +13,14 @@ async function openWorkspaceTab(page: Page, name: "Athletes" | "Print & export")
   await expect(page.getByRole("heading", { name })).toBeVisible();
 }
 
+async function openResults(page: Page) {
+  await page.goto("/");
+  const rows = ["Ana Reef,F,Canada,STA,1:00,2:59,WHITE,ok,35.8", 'Bo Kelp,M,China,DYNB,40,101 m,RED,"dqsp,dqother",0', "Cy Tide,M,USA,DNF,55,,YELLOW,pull,"];
+  const csv = ["Diver Name,Gender,Country,Discipline,AP,RP,Card,Notes,Points", ...rows].join("\n");
+  await page.getByLabel("Results file").setInputFiles({ name: "Cove-Classic-results.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+  await expect(page.locator(".print-area")).toContainText("101 m");
+}
+
 const screens: { name: string; open: (page: Page) => Promise<void> }[] = [
   { name: "home", open: (page) => page.goto("/").then(() => undefined) },
   {
@@ -24,6 +32,15 @@ const screens: { name: string; open: (page: Page) => Promise<void> }[] = [
   },
   { name: "athletes", open: (page) => openWorkspaceTab(page, "Athletes") },
   { name: "print-export", open: (page) => openWorkspaceTab(page, "Print & export") },
+  { name: "results", open: openResults },
+  {
+    name: "remarks",
+    open: async (page) => {
+      await openResults(page);
+      await page.getByRole("button", { name: "Edit remarks", exact: true }).click();
+      await expect(page.getByRole("dialog", { name: "Edit remarks" })).toBeVisible();
+    },
+  },
   {
     name: "help",
     open: async (page) => {

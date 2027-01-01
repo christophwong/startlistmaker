@@ -10,7 +10,7 @@ import { Toast } from "~/components/toast";
 import { Button, buttonClass, cx } from "~/components/ui";
 import { EventHeader, ImportBar, WorkspaceTabs } from "~/components/workspace";
 import { loadSample, type SampleKind } from "~/samples";
-import { clearStorage, downloadProject, getRemember, loadState, saveState, setRemember } from "~/state/persist";
+import { clearStorage, downloadProject, getRemember, openingState, saveLogos, saveState, setRemember } from "~/state/persist";
 import { formatEventDate } from "~/lib/format";
 import { dayList, initialState, reachable, reducer, startsOf, type Step } from "~/state/store";
 import { DataStep } from "~/steps/DataStep";
@@ -32,7 +32,7 @@ const TABS: [Step, string][] = [
 ];
 
 export default function App() {
-  const [state, dispatch] = useReducer(reducer, initialState, () => loadState() ?? initialState);
+  const [state, dispatch] = useReducer(reducer, initialState, openingState);
   const [remember, setRememberState] = useState(getRemember);
   const [theme, setTheme] = useState(getTheme);
   const [help, setHelp] = useState(false);
@@ -42,11 +42,14 @@ export default function App() {
   const mainRef = useRef<HTMLElement>(null);
 
   useEffect(() => saveState(state, remember), [state, remember]);
+  useEffect(() => saveLogos(state.savedLogos), [state.savedLogos]);
+
+  const hasData = !!state.source || state.registrations.length > 0 || !!state.results;
 
   // startlistmaker.online/#demo (or #demo-pool) opens a sample start list.
   // On first load it never replaces real work; a later click on such a link asks.
   const hasWork = useRef(false);
-  hasWork.current = !!state.source || state.registrations.length > 0;
+  hasWork.current = hasData;
   useEffect(() => {
     const open = (initial: boolean) => {
       const m = location.hash.match(/^#demo(?:-(pool|depth))?$/);
@@ -64,7 +67,7 @@ export default function App() {
   }, []);
 
   // Closing the tab loses work that isn't remembered, so the browser asks first (not for a demo).
-  const atRisk = (!!state.source || state.registrations.length > 0) && !state.demo && !remember;
+  const atRisk = hasData && !state.demo && !remember;
   useEffect(() => {
     if (!atRisk) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
@@ -83,12 +86,13 @@ export default function App() {
     setRemember(value, state);
   };
   const clearAll = () => {
-    if (!confirm("Clear all data? This removes the athletes, the start list and anything remembered on this device.")) return;
+    if (!confirm("Clear all data? This removes the athletes, the start list, results, your logos and anything else remembered on this device.")) return;
     clearStorage();
     setRememberState(false);
     dispatch({ type: "reset" });
   };
-  const hasData = !!state.source || state.registrations.length > 0;
+  // Remembered logos can be cleared too, even with no list open.
+  const canClear = hasData || state.savedLogos.length > 0;
   const workspace = state.step !== "start";
   const showDayTabs =
     state.twoDay && (state.step === "data" || state.step === "list" || state.step === "final" || state.step === "officials");
@@ -129,7 +133,7 @@ export default function App() {
         <span>
           <span className="block font-medium">Remember on this device</span>
           <span className="block text-xs text-muted">
-            {remember ? "Kept after the tab closes." : "Cleared when the tab closes."}
+            {remember ? "Kept after the tab closes." : "Cleared when the tab closes, except your logos."}
           </span>
         </span>
       </label>
@@ -185,7 +189,7 @@ export default function App() {
                 Save project
               </Button>
             )}
-            {hasData && (
+            {canClear && (
               <Popover
                 className={buttonClass("ghost", "sm")}
                 label={
@@ -243,7 +247,7 @@ export default function App() {
                       <span className="text-xs text-muted">{SAVE_PROJECT_HINT}</span>
                     </button>
                   )}
-                  {hasData && (
+                  {canClear && (
                     <div className="mt-1 border-t border-line-soft px-2 pt-3">
                       <p className="mb-2 text-xs font-semibold tracking-wide text-muted uppercase">{sessionLabel}</p>
                       {dataItems(close)}

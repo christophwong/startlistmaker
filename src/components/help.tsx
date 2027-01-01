@@ -55,6 +55,24 @@ export function HelpDialog({ open, onClose }: { open: boolean; onClose(): void }
         </ol>
       </Section>
 
+      <Section title="After the competition: results">
+        <p>
+          On Print & export, pick Results under <strong>Sheet</strong> and download it as CSV or Excel. Fill in RP, Result
+          (the card), Remark and Points, then choose <strong>Upload filled-in results</strong> there, or <strong>Upload results</strong> on the
+          home page if the start list is no longer open. The results print on the same sheet as the start list, with your
+          logos, in the order of the file.
+        </p>
+        <p>
+          Any CSV or Excel file works if it has one row per dive and columns named Diver Name, Discipline and RP. Its other columns
+          are printed too, except contact details; untick one under <strong>On the sheet</strong> to leave it off. Points and
+          rankings are printed as they are in the file, not calculated.
+        </p>
+        <p>
+          Remarks are printed exactly as written. To add or change one after the upload, choose <strong>Edit remarks</strong>:
+          type anything you like, or pick a common code such as ok or dqsp.
+        </p>
+      </Section>
+
       <Section title="Getting your Google Forms export">
         <p>
           <strong>Google Forms:</strong> open Responses → ⋮ → Download responses (.csv), then choose that file on the home
@@ -92,6 +110,10 @@ export function HelpDialog({ open, onClose }: { open: boolean; onClose(): void }
         <p>
           Your work is kept in this tab until you close it. In the “Temporary session” menu in the header, check “Remember on this device” to keep it
           after the tab closes, and use “Clear all data” to remove it at once.
+        </p>
+        <p>
+          <strong>Your logos</strong> are always remembered on this device, with their places and sizes, and every new list starts
+          with them. Remove them under Print & export → Logos, or with “Clear all data”.
         </p>
       </Section>
 
