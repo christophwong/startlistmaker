@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Modal } from "~/components/modal";
 import { Button, cx } from "~/components/ui";
+import { t } from "~/i18n";
 import type { SampleKind, SampleStarts } from "~/samples";
 
 /** Pick which sample start list to open: pool or depth, one or two starts. */
@@ -67,40 +68,40 @@ export function DemoPicker({
   const depth = kind === "depth";
 
   return (
-    <Modal open={open} onClose={onClose} title="Try a demo" className="w-[min(34rem,calc(100vw-2rem))]">
-      <p className="text-sm text-ink-2">A finished start list with made-up athletes. Change anything you like.</p>
+    <Modal open={open} onClose={onClose} title={t("demo.title")} className="w-[min(34rem,calc(100vw-2rem))]">
+      <p className="text-sm text-ink-2">{t("demo.intro")}</p>
       <Choice<SampleKind>
-        legend="Competition"
+        legend={t("demo.competition")}
         name="demo-kind"
         value={kind}
         onChange={setKind}
         options={[
-          { value: "depth", label: "Depth", description: "CWT, FIM, CNF … on lines" },
-          { value: "pool", label: "Pool", description: "Static and dynamic in lanes" },
+          { value: "depth", label: t("type.name", { type: "DEPTH" }), description: t("demo.depthHint") },
+          { value: "pool", label: t("type.name", { type: "POOL" }), description: t("demo.poolHint") },
         ]}
       />
       <Choice<SampleStarts>
-        legend={depth ? "Days" : "Starts per athlete"}
+        legend={t(depth ? "demo.days" : "demo.startsPerAthlete")}
         name="demo-starts"
         value={starts}
         onChange={setStarts}
         options={
           depth
             ? [
-                { value: 1, label: "1 day" },
-                { value: 2, label: "2 days", description: "A start list for each day" },
+                { value: 1, label: t("demo.nDays", { n: 1 }) },
+                { value: 2, label: t("demo.nDays", { n: 2 }), description: t("demo.twoDaysHint") },
               ]
             : [
-                { value: 1, label: "1 start" },
-                { value: 2, label: "2 starts", description: "A static and a dynamic" },
+                { value: 1, label: t("count.starts", { n: 1 }) },
+                { value: 2, label: t("count.starts", { n: 2 }), description: t("demo.twoStartsHint") },
               ]
         }
       />
       <div className="flex flex-wrap justify-end gap-2">
         <Button variant="secondary" onClick={onClose}>
-          Cancel
+          {t("common.cancel")}
         </Button>
-        <Button onClick={() => onOpen(kind, starts)}>Open the demo</Button>
+        <Button onClick={() => onOpen(kind, starts)}>{t("demo.open")}</Button>
       </div>
     </Modal>
   );

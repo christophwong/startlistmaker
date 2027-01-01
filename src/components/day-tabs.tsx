@@ -1,4 +1,5 @@
 import { useRef, type KeyboardEvent } from "react";
+import { t } from "~/i18n";
 import type { Day } from "~/lib/registrations";
 import { cx } from "./ui";
 
@@ -26,7 +27,7 @@ export function DayBadge({ day, className }: { day: Day; className?: string }) {
   return (
     <span className={cx("inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-sm font-semibold", tone[day].badge, className)}>
       <span aria-hidden className={cx("size-2 rounded-full", tone[day].dot)} />
-      Day {day}
+      {t("common.day", { day })}
     </span>
   );
 }
@@ -50,34 +51,32 @@ export function DayTabs({ tabs, value, onChange }: { tabs: DayTab[]; value: Day;
   };
   return (
     <div className="no-print mb-6">
-      <div role="tablist" aria-label="Competition day" className="grid grid-cols-2 gap-2">
-        {tabs.map((t) => {
-          const selected = t.day === value;
+      <div role="tablist" aria-label={t("tabs.days")} className="grid grid-cols-2 gap-2">
+        {tabs.map(({ day, date, starts }) => {
+          const selected = day === value;
           return (
             <button
-              key={t.day}
+              key={day}
               ref={(el) => {
-                refs.current[t.day] = el;
+                refs.current[day] = el;
               }}
               type="button"
               role="tab"
-              id={dayTabId(t.day)}
+              id={dayTabId(day)}
               aria-selected={selected}
               aria-controls={DAY_PANEL_ID}
               tabIndex={selected ? 0 : -1}
-              onClick={() => onChange(t.day)}
+              onClick={() => onChange(day)}
               onKeyDown={onKeyDown}
               className={cx(
                 "flex min-h-14 items-center gap-3 rounded-xl border-2 px-4 py-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
-                selected ? tone[t.day].active : "border-transparent bg-surface ring-1 ring-line hover:bg-sunken",
+                selected ? tone[day].active : "border-transparent bg-surface ring-1 ring-line hover:bg-sunken",
               )}
             >
-              <span aria-hidden className={cx("size-3 shrink-0 rounded-full", tone[t.day].dot)} />
+              <span aria-hidden className={cx("size-3 shrink-0 rounded-full", tone[day].dot)} />
               <span className="min-w-0">
-                <span className="block font-semibold">Day {t.day}</span>
-                <span className="block text-xs text-muted">
-                  {[`${t.starts} start${t.starts === 1 ? "" : "s"}`, t.date].filter(Boolean).join(" · ")}
-                </span>
+                <span className="block font-semibold">{t("common.day", { day })}</span>
+                <span className="block text-xs text-muted">{[t("count.starts", { n: starts }), date].filter(Boolean).join(" · ")}</span>
               </span>
             </button>
           );

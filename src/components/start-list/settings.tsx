@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowIcon, SortIcon } from "~/components/icons";
 import { Button, Field, RadioGroup, Segmented, SelectField, SideCard } from "~/components/ui";
+import { t } from "~/i18n";
 import type { CountryFormat } from "~/lib/countries";
-import { DISCIPLINE_NAMES, disciplinesFor, type Discipline } from "~/lib/disciplines";
+import { disciplinesFor, type Discipline } from "~/lib/disciplines";
 import type { StartListSettings } from "~/lib/startlist";
 import { toTimeInput, type TimeFormat } from "~/lib/time";
 import { fieldErrors, settingsSchema, type FieldErrors } from "~/lib/validation";
@@ -59,22 +60,22 @@ function BlockOrder({
   };
   return (
     <fieldset>
-      <legend className="mb-1 text-sm font-medium">Discipline order</legend>
+      <legend className="mb-1 text-sm font-medium">{t("settings.disciplineOrder")}</legend>
       <ol className="divide-y divide-line rounded-lg ring-1 ring-line-strong">
         {visible.map((d, i) => (
           <li key={d} className="flex items-center gap-2 px-3 py-1.5 text-sm">
             <span className="w-5 text-muted tabular-nums">{i + 1}.</span>
             <span className="flex-1">
-              <strong>{d}</strong> <span className="text-muted">{DISCIPLINE_NAMES[d]}</span>
+              <strong>{d}</strong> <span className="text-muted">{t(`discipline.${d}`)}</span>
             </span>
-            <Button type="button" variant="ghost" size="sm" aria-label={`Move ${d} earlier`} disabled={i === 0} onClick={() => move(i, i - 1)}>
+            <Button type="button" variant="ghost" size="sm" aria-label={t("settings.moveEarlier", { discipline: d })} disabled={i === 0} onClick={() => move(i, i - 1)}>
               <ArrowIcon dir="up" />
             </Button>
             <Button
               type="button"
               variant="ghost"
               size="sm"
-              aria-label={`Move ${d} later`}
+              aria-label={t("settings.moveLater", { discipline: d })}
               disabled={i === visible.length - 1}
               onClick={() => move(i, i + 1)}
             >
@@ -140,73 +141,85 @@ export function ScheduleCard({
   };
   const hidden = (name: keyof SettingsValues) => <input type="hidden" name={name} value={String(values[name])} />;
   const moreError = MORE_FIELDS.some((f) => errors[f]);
+  const error = (name: keyof SettingsValues) => {
+    const problem = errors[name];
+    return problem && t(problem);
+  };
 
   return (
-    <SideCard title="Schedule">
+    <SideCard title={t("settings.title")}>
       <form ref={form} onSubmit={submit} onChange={changed} className="space-y-4">
         <div className="grid grid-cols-2 gap-3">
-          <Field label="First OT" name="startTime" type="time" defaultValue={toTimeInput(values.startTime)} error={errors.startTime} />
+          <Field label={t("settings.firstOt")} name="startTime" type="time" defaultValue={toTimeInput(values.startTime)} error={error("startTime")} />
           <Field
-            label={pool ? "Dynamic lanes" : "Zones"}
+            label={t(pool ? "settings.dynamicLanes" : "settings.zones")}
             name="lanes"
             type="number"
             min={1}
             max={10}
             defaultValue={values.lanes}
-            error={errors.lanes}
-            hint={pool ? undefined : "starts in parallel"}
+            error={error("lanes")}
+            hint={pool ? undefined : t("settings.zonesHint")}
           />
         </div>
         <Segmented
-          label="Spacing"
+          label={t("settings.spacing")}
           name="spacingMode"
           defaultValue={values.spacingMode}
           onChange={(v) => setSpacing(v as SettingsValues["spacingMode"])}
           options={[
-            { value: "FIXED", label: "Fixed interval" },
-            { value: "DIVE_TIME", label: "By dive time" },
+            { value: "FIXED", label: t("settings.spacingFixed") },
+            { value: "DIVE_TIME", label: t("settings.spacingDiveTime") },
           ]}
         />
         <div className="grid grid-cols-2 gap-3">
           <Field
-            label={spacing === "DIVE_TIME" ? "Without a time" : "Minutes apart"}
+            label={t(spacing === "DIVE_TIME" ? "settings.intervalNoTime" : "settings.interval")}
             name="intervalMin"
             type="number"
             min={1}
             defaultValue={values.intervalMin}
-            error={errors.intervalMin}
-            hint={spacing === "DIVE_TIME" ? "minutes" : undefined}
+            error={error("intervalMin")}
+            hint={spacing === "DIVE_TIME" ? t("settings.minutes") : undefined}
           />
           {spacing === "DIVE_TIME" ? (
-            <Field label="Buffer" name="bufferMin" type="number" min={0} defaultValue={values.bufferMin} error={errors.bufferMin} hint="minutes after the longest dive" />
+            <Field
+              label={t("settings.buffer")}
+              name="bufferMin"
+              type="number"
+              min={0}
+              defaultValue={values.bufferMin}
+              error={error("bufferMin")}
+              hint={t("settings.bufferHint")}
+            />
           ) : (
             hidden("bufferMin")
           )}
         </div>
         <div className="grid grid-cols-2 gap-3">
-          <SelectField label="Sort within a block" name="sortBy" defaultValue={values.sortBy}>
-            <option value="AP">AP</option>
-            <option value="PB">PB</option>
-            <option value="DIVE_TIME">Dive time</option>
-            <option value="NAME">Last name</option>
-            <option value="REGISTRATION">Sign-up order</option>
+          <SelectField label={t("settings.sortBy")} name="sortBy" defaultValue={values.sortBy}>
+            {(["AP", "PB", "DIVE_TIME", "NAME", "REGISTRATION"] as const).map((v) => (
+              <option key={v} value={v}>
+                {t(`settings.sortBy.${v}`)}
+              </option>
+            ))}
           </SelectField>
-          <SelectField label="Direction" name="sortDir" defaultValue={values.sortDir}>
-            <option value="ASC">Low to high</option>
-            <option value="DESC">High to low</option>
-            <option value="VALLEY">High-low-high</option>
-            <option value="HILL">Low-high-low</option>
-            <option value="ALTERNATE">Alternating high, low</option>
+          <SelectField label={t("settings.direction")} name="sortDir" defaultValue={values.sortDir}>
+            {(["ASC", "DESC", "VALLEY", "HILL", "ALTERNATE"] as const).map((v) => (
+              <option key={v} value={v}>
+                {t(`settings.direction.${v}`)}
+              </option>
+            ))}
           </SelectField>
         </div>
         <Field
-          label="Half-time break"
+          label={t("settings.halftime")}
           name="halftimeBreakMin"
           type="number"
           min={0}
           defaultValue={values.halftimeBreakMin}
-          hint="minutes, 0 = none. Only if there's no other break."
-          error={errors.halftimeBreakMin}
+          hint={t("settings.halftimeHint")}
+          error={error("halftimeBreakMin")}
         />
 
         <details
@@ -215,20 +228,20 @@ export function ScheduleCard({
           className="rounded-lg ring-1 ring-line-strong"
         >
           <summary className="flex min-h-10 cursor-pointer items-center justify-center gap-1 px-3 text-sm font-semibold">
-            More settings
+            {t("settings.more")}
           </summary>
           <div className="space-y-4 border-t border-line p-3">
             {pool ? (
               <div className="grid grid-cols-2 gap-3">
                 <Field
-                  label={spacing === "DIVE_TIME" ? "STA without a time" : "STA minutes apart"}
+                  label={t(spacing === "DIVE_TIME" ? "settings.staIntervalNoTime" : "settings.staInterval")}
                   name="staIntervalMin"
                   type="number"
                   min={1}
                   defaultValue={values.staIntervalMin}
-                  error={errors.staIntervalMin}
+                  error={error("staIntervalMin")}
                 />
-                <Field label="STA zones" name="staLanes" type="number" min={1} max={10} defaultValue={values.staLanes} error={errors.staLanes} />
+                <Field label={t("settings.staZones")} name="staLanes" type="number" min={1} max={10} defaultValue={values.staLanes} error={error("staLanes")} />
               </div>
             ) : (
               <>
@@ -238,33 +251,35 @@ export function ScheduleCard({
             )}
             <div className="grid grid-cols-2 gap-3">
               <Field
-                label={pool ? "First dynamic lane" : "First zone number"}
+                label={t(pool ? "settings.firstLane" : "settings.firstZone")}
                 name="firstLane"
                 type="number"
                 min={1}
                 max={10}
                 defaultValue={values.firstLane}
-                error={errors.firstLane}
+                error={error("firstLane")}
               />
               {pool ? (
                 <Field
-                  label="First STA zone"
+                  label={t("settings.firstStaZone")}
                   name="staFirstLane"
                   type="number"
                   min={1}
                   max={10}
                   defaultValue={values.staFirstLane}
-                  error={errors.staFirstLane}
+                  error={error("staFirstLane")}
                 />
               ) : (
                 hidden("staFirstLane")
               )}
             </div>
             {spacing === "DIVE_TIME" ? (
-              <SelectField label="Round OTs up to" name="roundToMin" defaultValue={values.roundToMin}>
-                <option value={1}>1 minute</option>
-                <option value={5}>5 minutes</option>
-                <option value={10}>10 minutes</option>
+              <SelectField label={t("settings.round")} name="roundToMin" defaultValue={values.roundToMin}>
+                {[1, 5, 10].map((n) => (
+                  <option key={n} value={n}>
+                    {t("settings.roundMinutes", { n })}
+                  </option>
+                ))}
               </SelectField>
             ) : (
               hidden("roundToMin")
@@ -273,42 +288,42 @@ export function ScheduleCard({
               <>
                 <RadioGroup
                   stacked
-                  label="Second starts"
+                  label={t("settings.secondStarts")}
                   name="scheduleMode"
                   defaultValue={values.scheduleMode}
                   options={[
-                    { value: "ROUNDS", label: "Two rounds", description: "All first starts, a break, then all second starts." },
-                    { value: "SINGLE", label: "Single list", description: "All starts sorted together; recovery time enforced." },
+                    { value: "ROUNDS", label: t("settings.twoRounds"), description: t("settings.twoRoundsHint") },
+                    { value: "SINGLE", label: t("settings.singleList"), description: t("settings.singleListHint") },
                   ]}
                 />
                 <RadioGroup
                   stacked
-                  label="Round 2 order"
+                  label={t("settings.round2")}
                   name="round2Order"
                   defaultValue={values.round2Order}
                   options={[
-                    { value: "ROUND1_ORDER", label: "Same as round 1", description: "Everyone gets about the same rest." },
-                    { value: "SORTED", label: "Sort again" },
+                    { value: "ROUND1_ORDER", label: t("settings.round2Same"), description: t("settings.round2SameHint") },
+                    { value: "SORTED", label: t("settings.round2Sorted") },
                   ]}
                 />
                 <div className="grid grid-cols-2 gap-3">
                   <Field
-                    label="Round break"
+                    label={t("settings.roundBreak")}
                     name="roundBreakMin"
                     type="number"
                     min={0}
                     defaultValue={values.roundBreakMin}
-                    hint="minutes, lengthened for recovery if needed"
-                    error={errors.roundBreakMin}
+                    hint={t("settings.roundBreakHint")}
+                    error={error("roundBreakMin")}
                   />
                   <Field
-                    label="Min. recovery"
+                    label={t("settings.recovery")}
                     name="minRecoveryMin"
                     type="number"
                     min={0}
                     defaultValue={values.minRecoveryMin}
-                    hint="minutes between starts"
-                    error={errors.minRecoveryMin}
+                    hint={t("settings.recoveryHint")}
+                    error={error("minRecoveryMin")}
                   />
                 </div>
               </>
@@ -322,28 +337,28 @@ export function ScheduleCard({
             )}
             <RadioGroup
               stacked
-              label="Group starts"
+              label={t("settings.group")}
               name="groupBy"
               defaultValue={values.groupBy}
               onChange={(v) => setGroupBy(v as SettingsValues["groupBy"])}
               options={[
-                { value: "DISCIPLINE", label: "By discipline", description: "One block each, in the order below." },
+                { value: "DISCIPLINE", label: t("settings.groupDiscipline"), description: t("settings.groupDisciplineHint") },
                 {
                   value: "MIXED",
-                  label: "Mixed",
-                  description: pool ? "Dynamic together; static first or last, as below." : "All sorted together.",
+                  label: t("settings.groupMixed"),
+                  description: t(pool ? "settings.groupMixedHintPool" : "settings.groupMixedHintDepth"),
                 },
               ]}
             />
             <input type="hidden" name="blockOrder" value={blockOrder.join(",")} />
             {(groupBy === "DISCIPLINE" || pool) && <BlockOrder order={blockOrder} type={values.type} onChange={setBlockOrder} />}
-            <SelectField label="Gender" name="genderOrder" defaultValue={values.genderOrder}>
-              <option value="NONE">Not grouped</option>
-              <option value="F_FIRST">Women first</option>
-              <option value="M_FIRST">Men first</option>
+            <SelectField label={t("settings.gender")} name="genderOrder" defaultValue={values.genderOrder}>
+              <option value="NONE">{t("settings.genderNone")}</option>
+              <option value="F_FIRST">{t("settings.genderWomen")}</option>
+              <option value="M_FIRST">{t("settings.genderMen")}</option>
             </SelectField>
             <Segmented
-              label="Clock"
+              label={t("settings.clock")}
               name="timeFormat"
               defaultValue={values.timeFormat}
               options={[
@@ -352,12 +367,12 @@ export function ScheduleCard({
               ]}
             />
             <Segmented
-              label="Country"
+              label={t("settings.country")}
               name="countryFormat"
               defaultValue={values.countryFormat}
               options={[
-                { value: "CODE", label: "CAN" },
-                { value: "NAME", label: "Canada" },
+                { value: "CODE", label: t("settings.countryCode") },
+                { value: "NAME", label: t("settings.countryName") },
               ]}
             />
           </div>
@@ -365,11 +380,9 @@ export function ScheduleCard({
 
         <div className="grid gap-2">
           <Button type="submit" variant={pending || manualOrder ? "primary" : "secondary"}>
-            <SortIcon /> Re-sort list
+            <SortIcon /> {t("list.resort")}
           </Button>
-          {pending && (
-            <p className="text-xs text-muted">Re-sort to apply. This replaces moves and breaks made by hand; you can undo it.</p>
-          )}
+          {pending && <p className="text-xs text-muted">{t("settings.pending")}</p>}
         </div>
       </form>
     </SideCard>

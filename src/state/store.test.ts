@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import { describe, expect, it } from "vitest";
+import { t } from "~/i18n";
 import { emptyCrew, setCrew } from "~/lib/export/crew";
 import { defaultSheets, MAX_LOGO_SRC, type Logo } from "~/lib/export/logos";
 import { parseCsv } from "~/lib/import/file";
@@ -27,6 +28,8 @@ import {
 const run = (actions: Action[], state: AppState = initialState) => actions.reduce(reducer, state);
 const sample = (name: string) => parseCsv(fs.readFileSync(`src/samples/${name}`, "utf8"));
 const event = { name: "Test", date: "2026-09-05", location: "Cove", notes: "" };
+/** What the toast says in English. */
+const toast = (s: AppState) => s.notice && t(s.notice.msg);
 
 describe("demo flow", () => {
   it("depth sample: a two-day form, Day 1 on screen, every athlete scheduled", () => {
@@ -60,7 +63,7 @@ describe("demo flow", () => {
 
     const depth = await loadSample("depth", 1);
     const d = run([{ type: "demo", filename: depth.filename, table: depth.table, event: depth.event }]);
-    expect(formDays(d.source)).toBeNull(); // one list, no day tabs
+    expect(formDays(d.source)).toBe(false); // one list, no day tabs
     expect(d).toMatchObject({ twoDay: false, otherDay: null });
     expect(d.entries.filter((e) => e.kind === "START")).toHaveLength(startsOf(d).length);
     expect(depth.event.name).toBe("Sample Depth Challenge");
@@ -185,13 +188,14 @@ describe("upload straight to a start list", () => {
     expect(s.otherDay!.entries.length).toBe(startsOf({ ...s, day: 2 }).length);
     expect(s.event.name).toBe("Emerald City Challenge Depth");
     expect(s.nameFromFile).toBe(true);
-    expect(s.notice).toMatchObject({ undo: false, text: expect.stringMatching(/^Read \d+ rows: 18 athletes, 2 days\. Start lists built\.$/) });
+    expect(s.notice).toMatchObject({ undo: false });
+    expect(toast(s)).toMatch(/^Read \d+ rows: 18 athletes, 2 days\. Start lists built\.$/);
   });
 
   it("asks for a required column it can't find, then builds once it's chosen", () => {
     const headers = ["Name", "Which one?", "AP"];
     const loaded = run([{ type: "load", filename: "x.csv", table: { headers, rows: [["Ana Lima", "deep", "30"], ["Bo Chen", "deeper", "40"]] } }]);
-    expect(missingColumns(loaded)).toEqual([{ key: "s1Discipline", label: "Discipline" }]);
+    expect(missingColumns(loaded).map((m) => ({ ...m, label: t(m.label) }))).toEqual([{ key: "s1Discipline", label: "Discipline" }]);
     expect(loaded).toMatchObject({ step: "list", registrations: [], entries: [] });
     const fixed = { headers, rows: [["Ana Lima", "CWT", "30"], ["Bo Chen", "FIM", "40"]] };
     const picked = run([{ type: "load", filename: "x.csv", table: fixed }]);
@@ -199,7 +203,7 @@ describe("upload straight to a start list", () => {
     expect(listed(picked)).toBe(2);
     const answered = run([{ type: "mapping", mapping: { ...loaded.mapping, s1Discipline: 1 } }], loaded);
     expect(answered.registrations).toHaveLength(2);
-    expect(answered.notice?.text).toMatch(/Start list built/);
+    expect(toast(answered)).toMatch(/Start list built/);
   });
 
   it("an event name typed by the user is kept across uploads", () => {
@@ -217,12 +221,13 @@ describe("upload straight to a start list", () => {
     const fixed = run([{ type: "updateRow", id: row.id, patch: { starts: fixedRow.starts, dayOff: [false, false] } }], base);
     const placed = run([{ type: "place", rowId: row.id }], fixed);
     expect(placed.entries.some((e) => e.kind === "START" && e.startId === `${row.id}-s1`)).toBe(true);
-    expect(placed.notice).toMatchObject({ undo: true, text: expect.stringMatching(/added at #\d+, OT \d+:\d\d\./) });
+    expect(placed.notice).toMatchObject({ undo: true });
+    expect(toast(placed)).toMatch(/added at #\d+, OT \d+:\d\d\./);
     expect(placed.manualOrder).toBe(false);
 
     const undone = run([{ type: "undo" }], placed);
     expect(undone.entries).toEqual(fixed.entries);
-    expect(undone.notice).toMatchObject({ text: "Undone." });
+    expect(toast(undone)).toBe("Undone.");
   });
 
   it("on a list ordered by hand, a placed athlete goes at the end", () => {
@@ -239,7 +244,7 @@ describe("upload straight to a start list", () => {
     const r = base.registrations[0];
     const off = run([{ type: "leaveOff", rowId: r.id }], base);
     expect(off.registrations[0].dayOff).toEqual([true, false]);
-    expect(off.notice?.text).toMatch(/off the Day 1 list/);
+    expect(toast(off)).toMatch(/off the Day 1 list/);
   });
 
   it("an AP typed on the list keeps the start's place until a re-sort", () => {
@@ -261,7 +266,7 @@ describe("upload straight to a start list", () => {
     const sorted = run([{ type: "sortColumn", column: "name", dir: "ASC" }, { type: "sortColumn", column: "name", dir: "DESC" }], base);
     expect(sorted.history).toHaveLength(2);
     const once = run([{ type: "undo" }], sorted);
-    expect(once.notice).toEqual({ text: "Undone.", undo: true });
+    expect(once.notice).toEqual({ msg: { key: "notice.undone" }, undo: true });
     expect(run([{ type: "undo" }], once).entries).toBe(base.entries);
     // Typing in Athletes after a sort: the sort can't be undone any more.
     const typed = run([{ type: "updateRow", id: base.registrations[0].id, patch: { country: "NZL" } }], sorted);
@@ -393,11 +398,19 @@ describe("project files and stored state", () => {
   });
 
   it("rejects other JSON, newer versions and tampered contents", () => {
-    expect(() => fromProjectJson("{nope")).toThrow(ProjectError);
-    expect(() => fromProjectJson(JSON.stringify({ app: "other", version: 1, state: s }))).toThrow(/isn't a Start List Maker/);
-    expect(() => fromProjectJson(JSON.stringify({ app: "startlistmaker", version: 99, state: s }))).toThrow(/newer/);
+    /** What the app says about the file. */
+    const problem = (json: string) => {
+      try {
+        fromProjectJson(json);
+      } catch (e) {
+        return e instanceof ProjectError ? t(e.msg) : e;
+      }
+    };
+    expect(problem("{nope")).toMatch(/not JSON/);
+    expect(problem(JSON.stringify({ app: "other", version: 1, state: s }))).toMatch(/isn't a Start List Maker/);
+    expect(problem(JSON.stringify({ app: "startlistmaker", version: 99, state: s }))).toMatch(/newer/);
     const bad = { ...s, settings: { ...s.settings, lanes: 500 } };
-    expect(() => fromProjectJson(JSON.stringify({ app: "startlistmaker", version: 1, state: bad }))).toThrow(/damaged/);
+    expect(problem(JSON.stringify({ app: "startlistmaker", version: 1, state: bad }))).toMatch(/damaged/);
     const html = { ...s, step: "<img src=x onerror=alert(1)>" };
     expect(parseState(html)).toBeNull();
   });
@@ -569,7 +582,8 @@ describe("results", () => {
     const s = run([{ type: "results", results: some }]);
     const typed = run([{ type: "remark", row: 1, text: "see protest" }], s);
     expect(typed.results!.rows[1].at(-1)).toBe("see protest");
-    expect(typed.notice).toEqual({ text: "Remark changed for Ana Reef.", undo: true });
+    expect(typed.notice).toMatchObject({ undo: true });
+    expect(toast(typed)).toBe("Remark changed for Ana Reef.");
     expect(parseState(JSON.parse(JSON.stringify(typed)))!.results).toEqual(typed.results);
     expect(run([{ type: "undo" }], typed).results).toEqual(some);
     expect(run([{ type: "clearResults" }, { type: "undo" }], typed).results).toEqual(typed.results);
@@ -591,7 +605,8 @@ describe("results", () => {
     const own = startsOf(day2).filter((x) => !day1.has(`${x.athleteId}${x.discipline}`));
     const r = results(own.map((x) => `${x.firstName} ${x.lastName},${x.discipline},10,20,WHITE`));
     const s = run([{ type: "results", results: r }], two);
-    expect(s).toMatchObject({ day: 2, notice: { text: `Read ${own.length} results for Day 2.` } });
+    expect(s.day).toBe(2);
+    expect(toast(s)).toBe(`Read ${own.length} results for Day 2.`);
     expect(run([{ type: "day", day: 1 }], s)).toMatchObject({ results: null, otherDay: { results: r } });
   });
 
@@ -601,5 +616,23 @@ describe("results", () => {
     const { results: _, ...old } = JSON.parse(JSON.stringify(pool));
     expect(parseState(old)!.results).toBeNull();
     expect(parseState({ ...s, results: { ...some, columns: [{ id: "<b>", header: "x" }] } })).toBeNull();
+  });
+
+  it("warnings saved as English text by version 2 still show, on both days", () => {
+    const old = { ...some, warnings: ["Ana Reef, STA: RP is missing."] };
+    const two = JSON.parse(JSON.stringify(run([{ type: "load", filename: "d.csv", table: sample("depth-2day.csv") }])));
+    const project = { app: "startlistmaker", version: 2, state: { ...two, results: old, otherDay: { ...two.otherDay, results: old } } };
+    const opened = fromProjectJson(JSON.stringify(project));
+    for (const r of [opened.results, opened.otherDay!.results]) expect(r!.warnings.map((m) => t(m))).toEqual(old.warnings);
+    // Saved again, it's in the new shape.
+    expect(fromProjectJson(toProjectJson(opened)).results).toEqual(opened.results);
+  });
+
+  it("a saved warning can't name any other message or carry anything but text and numbers", () => {
+    const s = run([{ type: "results", results: some }]);
+    const withWarning = (w: unknown) => parseState({ ...JSON.parse(JSON.stringify(s)), results: { ...some, warnings: [w] } });
+    expect(withWarning({ key: "results.warn.noRp", values: { name: "Ana", discipline: "STA" } })).not.toBeNull();
+    expect(withWarning({ key: "app.name" })).toBeNull();
+    expect(withWarning({ key: "results.warn.noRp", values: { name: { key: "home.title" }, discipline: "STA" } })).toBeNull();
   });
 });

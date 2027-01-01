@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Button } from "~/components/ui";
+import { t } from "~/i18n";
 import type { FieldKey, Mapping } from "~/lib/import/columns";
 import { missingColumns, type Action, type AppState } from "~/state/store";
 
@@ -7,7 +8,7 @@ import { missingColumns, type Action, type AppState } from "~/state/store";
 function columnOption(header: string, rows: string[][], i: number) {
   const values = rows.map((r) => String(r[i] ?? "").trim()).filter(Boolean);
   const sample = values.slice(0, 3).join(", ") + (values.length > 3 ? "…" : "");
-  return `${header.trim() || `Column ${i + 1}`}${sample ? ` — ${sample}` : ""}`;
+  return `${header.trim() || t("common.columnN", { n: i + 1 })}${sample ? ` — ${sample}` : ""}`;
 }
 
 /**
@@ -36,26 +37,23 @@ export function MissingColumnsCard({ state, dispatch, onColumns }: { state: AppS
     <section aria-labelledby="missing-title" className="space-y-4 rounded-xl bg-surface p-5 shadow-[inset_4px_0_0_var(--accent)] ring-1 ring-line">
       <div>
         <h2 id="missing-title" className="text-xl font-bold tracking-tight">
-          {missing.length === 1 ? "Which column has this?" : "Which columns have these?"}
+          {t("missing.title", { n: missing.length })}
         </h2>
-        <p className="mt-1 text-sm text-muted">
-          Not found in your file: {missing.map((m) => m.label).join(", ")}.
-        </p>
+        <p className="mt-1 text-sm text-muted">{t("missing.notFound", { fields: missing.map((m) => m.label) })}</p>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         {missing.map((m) => (
           <label key={m.key} className="block text-sm">
-            <span className="mb-1 block font-medium">{m.label}</span>
+            <span className="mb-1 block font-medium">{t(m.label)}</span>
             <select
               value={picks[m.key] ?? ""}
               onChange={(e) => setPicks({ ...picks, [m.key]: e.target.value })}
               className="block min-h-11 w-full rounded-lg border-0 bg-field px-2 ring-1 ring-line-strong sm:min-h-10"
             >
-              <option value="">Choose a column…</option>
+              <option value="">{t("missing.choose")}</option>
               {columns.map((c) => (
                 <option key={c.i} value={c.i}>
-                  {c.label}
-                  {used.has(c.i) ? " (in use)" : ""}
+                  {used.has(c.i) ? t("missing.inUse", { column: c.label }) : c.label}
                 </option>
               ))}
             </select>
@@ -64,10 +62,10 @@ export function MissingColumnsCard({ state, dispatch, onColumns }: { state: AppS
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <Button onClick={build} disabled={!answered}>
-          Build the start list
+          {t("missing.build")}
         </Button>
         <button type="button" onClick={onColumns} className="min-h-10 text-sm font-semibold text-accent hover:underline">
-          Match all columns
+          {t("missing.matchAll")}
         </button>
       </div>
     </section>

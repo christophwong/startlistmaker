@@ -1,7 +1,8 @@
 import { useMemo } from "react";
-import { mappableFields, MappingTable, MissingColumns, ResultCard } from "~/components/import-preview";
+import { MappingTable, MissingColumns, ResultCard } from "~/components/import-preview";
 import { Modal } from "~/components/modal";
 import { Segmented, SideCard } from "~/components/ui";
+import { t } from "~/i18n";
 import type { CompetitionType } from "~/lib/disciplines";
 import type { FieldKey } from "~/lib/import/columns";
 import { countsLine, detectMaxStarts, disciplineCounts } from "~/lib/import/detect";
@@ -15,8 +16,8 @@ import { formDays, missingColumns, parsedRows, type Action, type AppState } from
  */
 export function ColumnsDrawer({ state, dispatch, open, onClose }: { state: AppState; dispatch(a: Action): void; open: boolean; onClose(): void }) {
   const source = state.source;
-  const days = formDays(source);
-  const dayNumbers = days ? ([1, 2] as const) : ([1] as const);
+  const byDay = formDays(source);
+  const dayNumbers = byDay ? ([1, 2] as const) : ([1] as const);
   const parsed = useMemo(
     () => (source ? dayNumbers.map((d) => parsedRows(state, d)) : []),
     [source, state.mapping, state.settings.type],
@@ -25,8 +26,7 @@ export function ColumnsDrawer({ state, dispatch, open, onClose }: { state: AppSt
   const maxStarts = detectMaxStarts(state.mapping);
   const missing = missingColumns(state).map((m) => m.label);
   const counts = countsLine(disciplineCounts(source.table.rows, state.mapping));
-  const required = new Set<FieldKey>(["firstName", "lastName", "fullName", "s1Discipline", "s1Ap", ...(days ? (["s2Discipline", "s2Ap"] as const) : [])]);
-  const rows = source.table.rows.length;
+  const required = new Set<FieldKey>(["firstName", "lastName", "fullName", "s1Discipline", "s1Ap", ...(byDay ? (["s2Discipline", "s2Ap"] as const) : [])]);
 
   const setColumn = (column: number, key: FieldKey | undefined) => {
     const mapping = { ...state.mapping };
@@ -41,15 +41,15 @@ export function ColumnsDrawer({ state, dispatch, open, onClose }: { state: AppSt
       open={open}
       onClose={onClose}
       side
-      title="Columns"
-      description={`${source.filename} · ${rows} row${rows === 1 ? "" : "s"} · ${source.table.headers.length} columns`}
+      title={t("columns.title")}
+      description={`${source.filename} · ${t("columns.summary", { rows: source.table.rows.length, columns: source.table.headers.length })}`}
     >
       <div className="space-y-4">
-        <SideCard title="Competition">
+        <SideCard title={t("columns.competition")}>
           <div className="space-y-3">
             {source.sheets && source.sheets.length > 1 && (
               <label className="block text-sm">
-                <span className="mb-1 block font-medium">Sheet</span>
+                <span className="mb-1 block font-medium">{t("columns.sheet")}</span>
                 <select
                   value={source.sheet}
                   onChange={(e) => dispatch({ type: "sheet", name: e.target.value })}
@@ -57,7 +57,7 @@ export function ColumnsDrawer({ state, dispatch, open, onClose }: { state: AppSt
                 >
                   {source.sheets.map((s) => (
                     <option key={s.name} value={s.name}>
-                      {s.name} ({s.table.rows.length} rows)
+                      {t("columns.sheetOption", { sheet: s.name, rows: s.table.rows.length })}
                     </option>
                   ))}
                 </select>
@@ -65,18 +65,15 @@ export function ColumnsDrawer({ state, dispatch, open, onClose }: { state: AppSt
             )}
             <Segmented
               key={state.settings.type} // re-detected when a discipline column changes
-              label="Type"
+              label={t("columns.type")}
               name="competition"
               defaultValue={state.settings.type}
               onChange={(v) => dispatch({ type: "competition", competition: v as CompetitionType })}
-              options={[
-                { value: "DEPTH", label: "Depth" },
-                { value: "POOL", label: "Pool" },
-              ]}
+              options={(["DEPTH", "POOL"] as const).map((type) => ({ value: type, label: t("type.name", { type }) }))}
             />
             <p className="text-xs text-muted">
-              {counts ? `Detected from ${counts}.` : "No disciplines read yet."}{" "}
-              {days ? "One start list for each day." : maxStarts > 1 ? "Up to two starts per athlete." : "One start per athlete."}
+              {counts ? t("columns.detected", { counts }) : t("columns.noDisciplines")}{" "}
+              {byDay ? t("columns.perDay") : t("columns.perAthlete", { n: maxStarts })}
             </p>
           </div>
         </SideCard>
@@ -87,14 +84,14 @@ export function ColumnsDrawer({ state, dispatch, open, onClose }: { state: AppSt
           rows={source.table.rows}
           mapping={state.mapping}
           inferred={state.inferred}
-          fields={mappableFields(2, days)}
+          byDay={byDay}
           required={required}
           showUnusedFirst={missing.length > 0}
           onChange={setColumn}
         />
         <div className="grid gap-4 sm:grid-cols-2">
           {dayNumbers.map((d) => (
-            <ResultCard key={d} rows={parsed[d - 1]} common={commonWarnings(parsed[d - 1])} day={days ? d : undefined} />
+            <ResultCard key={d} rows={parsed[d - 1]} common={commonWarnings(parsed[d - 1])} day={byDay ? d : undefined} />
           ))}
         </div>
       </div>

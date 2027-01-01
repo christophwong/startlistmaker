@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { t as text } from "~/i18n";
+import { UserError } from "~/i18n/message";
 import { resultColumns, resultsTable } from "../export/results";
 import { toCsv } from "../export/table";
-import { parseCsv, parsePasted, SpreadsheetError, toTable, toWorkbook } from "./file";
+import { parseCsv, parsePasted, toTable, toWorkbook } from "./file";
 import { setRemark } from "./remarks";
 import { findResults, readResults, suggestResultsName } from "./results";
 
@@ -68,7 +70,7 @@ describe("findResults", () => {
       ["", "", "", "", "", "128 m", "", "", ""],
     ])!;
     expect(r.rows.map((x) => [x[5], x[6]])).toEqual([["DNS", ""], ["50 yards", "WHITE"], ["", "WHITE"]]);
-    expect(r.warnings).toEqual([
+    expect(r.warnings.map((m) => text(m))).toEqual([
       "A row without a name was left out (128 m).",
       'Bo Kelp, DNF: RP "50 yards" isn\'t in meters. It\'s printed as typed.',
       "Cy Tide, DYN: RP is missing (card: WHITE).",
@@ -142,13 +144,18 @@ describe("remarks", () => {
 });
 
 describe("readResults", () => {
-  const file = (name: string, text: string) => new File([text], name);
+  /** What the app says about the file. */
+  const problem = async (name: string, content: string) => {
+    const e: unknown = await readResults(new File([content], name)).catch((x: unknown) => x);
+    return e instanceof UserError ? text(e.msg) : e;
+  };
 
   it("says what's wrong with a file that has no results", async () => {
-    await expect(readResults(file("a.pdf", "x"))).rejects.toThrow(new SpreadsheetError("This isn't a CSV or Excel file."));
-    await expect(readResults(file("a.csv", "Diver Name,Discipline,RP\nAna Reef,STA,\n"))).rejects.toThrow("The RP column is empty.");
-    await expect(readResults(file("a.csv", "Diver Name,Discipline,Depth\nAna Reef,FIM,30\n"))).rejects.toThrow("there's no column named “RP”");
-    await expect(readResults(file("a.csv", "Diver Name,RP\nAna Reef,30\n"))).rejects.toThrow("there's no column named “Discipline”");
+    expect(await problem("a.pdf", "x")).toBe("This isn't a CSV or Excel file.");
+    expect(await problem("a.csv", "Diver Name,Discipline,RP\nAna Reef,STA,\n")).toContain("The RP column is empty.");
+    expect(await problem("a.csv", "Diver Name,Discipline,Depth\nAna Reef,FIM,30\n")).toContain("there's no column named “RP”.");
+    expect(await problem("a.csv", "Diver Name,RP\nAna Reef,30\n")).toContain("there's no column named “Discipline”.");
+    expect(await problem("a.csv", "Diver Name,AP\nAna Reef,30\n")).toContain("there's no column named “Discipline” or “RP”.");
   });
 });
 

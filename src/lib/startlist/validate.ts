@@ -1,10 +1,11 @@
+import { msg, type Msg } from "~/i18n/message";
 import { formatClock, type TimeFormat } from "../time";
 import type { EngineStart, ScheduledRow, ScheduledStart, StartListSettings } from "./types";
 
 export interface Issue {
   severity: "error" | "warning" | "info";
   code: "RECOVERY" | "SAME_GROUP" | "UNSCHEDULED" | "BREAK_OVERLAP" | "PAST_MIDNIGHT";
-  message: string;
+  msg: Msg;
   startIds: string[];
 }
 
@@ -35,14 +36,14 @@ export function validateStartList(
         issues.push({
           severity: "error",
           code: "SAME_GROUP",
-          message: `${fullName(a.start)} has two starts at the same OT (${formatClock(a.ot, timeFormat)}).`,
+          msg: msg("issue.sameGroup", { name: fullName(a.start), ot: formatClock(a.ot, timeFormat) }),
           startIds: ids,
         });
       } else if (b.ot - a.ot < settings.minRecoveryMin) {
         issues.push({
           severity: "warning",
           code: "RECOVERY",
-          message: `${fullName(a.start)}: only ${b.ot - a.ot} min between starts (minimum ${settings.minRecoveryMin}).`,
+          msg: msg("issue.recovery", { name: fullName(a.start), minutes: b.ot - a.ot, minimum: settings.minRecoveryMin }),
           startIds: ids,
         });
       }
@@ -54,7 +55,7 @@ export function validateStartList(
       issues.push({
         severity: "warning",
         code: "BREAK_OVERLAP",
-        message: `Break resumes at ${formatClock(r.nextOt, timeFormat)}, before the previous group has finished (${formatClock(r.naturalOt, timeFormat)}).`,
+        msg: msg("issue.breakOverlap", { resume: formatClock(r.nextOt, timeFormat), finished: formatClock(r.naturalOt, timeFormat) }),
         startIds: [],
       });
     }
@@ -66,7 +67,7 @@ export function validateStartList(
     issues.push({
       severity: "warning",
       code: "PAST_MIDNIGHT",
-      message: `The list runs past midnight from OT ${formatClock(nextDay.ot, timeFormat)}. Those OTs are on the next day.`,
+      msg: msg("issue.pastMidnight", { ot: formatClock(nextDay.ot, timeFormat) }),
       startIds: [nextDay.start.id],
     });
   }
@@ -77,7 +78,7 @@ export function validateStartList(
     issues.push({
       severity: "info",
       code: "UNSCHEDULED",
-      message: `${missing.length} registered start${missing.length === 1 ? " is" : "s are"} not on the start list.`,
+      msg: msg("issue.unscheduled", { n: missing.length }),
       startIds: missing.map((s) => s.id),
     });
   }

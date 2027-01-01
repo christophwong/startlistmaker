@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { t } from "~/i18n";
 import { COMMON_REMARKS, remarkRows } from "~/lib/import/remarks";
 import { MAX_RESULT_CELL, type Results } from "~/lib/import/results";
 import type { Action } from "~/state/store";
@@ -13,30 +14,25 @@ export function RemarksEditor({ results, dispatch }: { results: Results; dispatc
   return (
     <>
       <Button variant="secondary" className="w-full" onClick={() => setOpen(true)}>
-        Edit remarks
+        {t("remarks.edit")}
       </Button>
-      <Modal
-        open={open}
-        onClose={() => setOpen(false)}
-        title="Edit remarks"
-        description="Type any remark, or pick a common code. It prints exactly as you write it."
-      >
+      <Modal open={open} onClose={() => setOpen(false)} title={t("remarks.edit")} description={t("remarks.hint")}>
         {open && (
           <>
             <details className="text-sm">
-              <summary className="cursor-pointer font-medium">Common codes</summary>
+              <summary className="cursor-pointer font-medium">{t("remarks.codes")}</summary>
               <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
                 {COMMON_REMARKS.map((r) => (
                   <div key={r.code} className="contents">
                     <dt className="font-medium">{r.code}</dt>
-                    <dd className="text-muted">{r.meaning}</dd>
+                    <dd className="text-muted">{t(r.meaning)}</dd>
                   </div>
                 ))}
               </dl>
             </details>
             <datalist id={CODES_LIST}>
               {COMMON_REMARKS.map((r) => (
-                <option key={r.code} value={r.code} label={r.meaning} />
+                <option key={r.code} value={r.code} label={t(r.meaning)} />
               ))}
             </datalist>
             <ul className="divide-y divide-line-soft">
@@ -50,7 +46,7 @@ export function RemarksEditor({ results, dispatch }: { results: Results; dispatc
                   <input
                     key={r.remark}
                     defaultValue={r.remark}
-                    aria-label={`Remark for ${r.name}, ${r.discipline}`}
+                    aria-label={t("remarks.for", { name: r.name, discipline: r.discipline })}
                     list={CODES_LIST}
                     maxLength={MAX_RESULT_CELL}
                     autoCapitalize="none"
@@ -63,7 +59,7 @@ export function RemarksEditor({ results, dispatch }: { results: Results; dispatc
               ))}
             </ul>
             <Button className="w-full sm:w-auto" onClick={() => setOpen(false)}>
-              Done
+              {t("common.done")}
             </Button>
           </>
         )}

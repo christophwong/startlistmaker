@@ -1,12 +1,14 @@
 import fs from "node:fs";
 import { describe, expect, it } from "vitest";
+import { t } from "~/i18n";
+import type { Msg, UserError } from "~/i18n/message";
 import {
   autoMap,
   classifyHeader,
-  dayLabels,
   hasStart2,
   mappingFromParams,
   missingRequired,
+  numbersDays,
   selectStart,
 } from "./columns";
 import { detectCompetitionType } from "./detect";
@@ -15,6 +17,8 @@ import { commonWarnings, parseGender, parseRows, sameAthlete } from "./rows";
 
 const fixture = (name: string) =>
   parseCsv(fs.readFileSync(`tests/fixtures/${name}`, "utf8"));
+/** What the messages say in English. */
+const say = (messages: Msg[]) => messages.map((m) => t(m));
 
 describe("classifyHeader", () => {
   it.each([
@@ -70,7 +74,8 @@ describe("autoMap", () => {
       s1Discipline: 5, s1Pb: 6, s1Ap: 9, s1DiveTime: 10,
       s2Discipline: 11, s2Pb: 12, s2Ap: 15, s2DiveTime: 16,
     });
-    expect(dayLabels(headers)).toEqual(["Day 1", "Day 2"]);
+    expect(numbersDays(headers)).toBe(true);
+    expect(numbersDays(fixture("google-form-pool.csv").headers)).toBe(false);
   });
 
   it("maps a single-day tab as one start, even when it is Day 2", () => {
@@ -83,7 +88,7 @@ describe("autoMap", () => {
     const headers = ["Name", "Dicipline | Day 1", "DAY 1 Announcement Depth (M)", "Dicipline | Day 2", "Personal Best (M)", "DAY 2 Announcement Depth (M)"];
     const mapping = autoMap(headers);
     expect(mapping).toEqual({ fullName: 0, s1Ap: 2, s2Pb: 4, s2Ap: 5 });
-    expect(missingRequired(mapping).map((f) => f.key)).toEqual(["s1Discipline"]);
+    expect(missingRequired(mapping)).toEqual(["s1Discipline"]);
     expect(missingRequired(autoMap(fixture("google-form-pool.csv").headers))).toEqual([]);
   });
 
@@ -134,14 +139,14 @@ describe("parseRows", () => {
     ]);
     expect(parsed[2].draft).toMatchObject({ firstName: "Hana", lastName: "Sato" });
     // Two boxes ticked: not silently the first one.
-    expect(parsed[3].errors).toEqual(['Start 1: "DNF, DYN" is more than one discipline. Pick one.']);
+    expect(say(parsed[3].errors)).toEqual(['Start 1: "DNF, DYN" is more than one discipline. Pick one.']);
   });
 
   it("drops second starts when the event allows one", () => {
     const { headers, rows } = fixture("google-form-pool.csv");
     const [first] = parseRows(rows.slice(0, 1), autoMap(headers), { type: "POOL", maxStarts: 1 });
     expect(first.draft!.starts).toHaveLength(1);
-    expect(first.warnings).toContain("Start 2 is ignored: this competition has one start per athlete.");
+    expect(say(first.warnings)).toContain("Start 2 is ignored: this competition has one start per athlete.");
   });
 
   it("handles a differently shaped depth form with errors", () => {
@@ -151,7 +156,7 @@ describe("parseRows", () => {
 
     // Replaced by the later resubmission (row 8)
     expect(byRow[2].draft).toBeNull();
-    expect(byRow[2].warnings[0]).toMatch(/Replaced by row 8/);
+    expect(say(byRow[2].warnings)[0]).toMatch(/Replaced by row 8/);
     expect(byRow[8].draft).toMatchObject({
       firstName: "Ana", lastName: "Lima", gender: "F", country: "Brazil",
       emergencyName: "Rui Lima", emergencyPhone: "+55 11 5555 0101",
@@ -163,12 +168,10 @@ describe("parseRows", () => {
       emergencyPhone: "(206) 555-0102",
       starts: [{ discipline: "CWTB", ap: 34, pb: null }],
     });
-    expect(byRow[5].errors).toEqual([
-      "Start 1: STA is a pool discipline, not allowed in a depth competition.",
-    ]);
+    expect(say(byRow[5].errors)).toEqual(["Start 1: STA is a pool discipline."]);
     expect(byRow[6]).toBeUndefined(); // blank row skipped
-    expect(byRow[7].errors).toEqual(['Start 1: AP "deep" isn\'t in meters.']);
-    expect(byRow[7].warnings.filter((w) => w.startsWith("Gender"))).toEqual([]); // "X" is a valid gender
+    expect(say(byRow[7].errors)).toEqual(["Start 1: AP isn't in meters."]);
+    expect(say(byRow[7].warnings).filter((w) => w.startsWith("Gender"))).toEqual([]); // "X" is a valid gender
   });
 });
 
@@ -205,19 +208,21 @@ describe("real two-day depth form", () => {
 
     const earlier = parsed.find((p) => p.rowNumber === 19)!;
     expect(earlier.draft).toBeNull();
-    expect(earlier.warnings).toContain("Merged into row 22 (same athlete).");
+    expect(say(earlier.warnings)).toContain("Merged into row 22 (same athlete).");
   });
 
   it("as one day: blank-day rows are skipped and full rows of that day win", () => {
     const { rows, mapping } = form();
-    const day1 = parseRows(rows, selectStart(mapping, 1), { type: "DEPTH", maxStarts: 1, selectedLabel: "Day 1" });
+    const day1 = parseRows(rows, selectStart(mapping, 1), { type: "DEPTH", maxStarts: 1, day: 1 });
     expect(day1.flatMap((p) => p.errors)).toEqual([]);
     expect(day1.filter((p) => p.draft)).toHaveLength(18);
-    expect(day1.find((p) => p.rowNumber === 24)).toMatchObject({ draft: null, warnings: ["No Day 1 entry. This row is skipped."] });
+    const noDay1 = day1.find((p) => p.rowNumber === 24)!;
+    expect(noDay1.draft).toBeNull();
+    expect(say(noDay1.warnings)).toEqual(["No Day 1 entry. This row is skipped."]);
     // An ALL-CAPS name is title-cased
     expect(byName(day1)["Meihua (May) Wu"].starts).toMatchObject([{ discipline: "CNF", ap: 10 }]);
 
-    const day2 = parseRows(rows, selectStart(mapping, 2), { type: "DEPTH", maxStarts: 1, selectedLabel: "Day 2" });
+    const day2 = parseRows(rows, selectStart(mapping, 2), { type: "DEPTH", maxStarts: 1, day: 2 });
     expect(day2.flatMap((p) => p.errors)).toEqual([]);
     const athletes = byName(day2);
     expect(Object.keys(athletes)).toHaveLength(18);
@@ -232,7 +237,7 @@ describe("real two-day depth form", () => {
       expect(parsed.flatMap((p) => p.errors)).toEqual([]);
       expect(parsed.filter((p) => p.draft)).toHaveLength(18);
       // The app doesn't use the contact, so leaving it out isn't a warning.
-      expect(parsed.flatMap((p) => p.warnings).filter((w) => /emergency/i.test(w))).toEqual([]);
+      expect(parsed.flatMap((p) => say(p.warnings)).filter((w) => /emergency/i.test(w))).toEqual([]);
     }
   });
 });
@@ -244,19 +249,18 @@ describe("errors vs warnings", () => {
   it("gender and dive time are warnings, the row still imports", () => {
     const p = parse(["Ana Lima", "", "CWT", "30", ""]);
     expect(p.errors).toEqual([]);
-    expect(p.warnings).toEqual(["Gender is missing.", "Start 1: dive time is missing."]);
+    expect(say(p.warnings)).toEqual(["Gender is missing.", "Start 1: dive time is missing."]);
     expect(p.draft).toMatchObject({ gender: null, starts: [{ ap: 30, diveTimeSec: null }] });
 
     const bad = parse(["Ana Lima", "Robot", "CWT", "30", "soon"]);
     expect(bad.errors).toEqual([]);
-    expect(bad.warnings).toContain('Gender "Robot" isn\'t male, female or other. It\'s left blank.');
-    expect(bad.warnings).toContain('Start 1: dive time "soon" isn\'t m:ss. It\'s ignored.');
+    expect(say(bad.warnings)).toEqual(['Gender "Robot" isn\'t M, F or X.', "Start 1: dive time isn't m:ss. It's ignored."]);
   });
 
   it("name, discipline and AP are still errors", () => {
-    expect(parse(["", "F", "CWT", "30", "1:00"]).errors).toEqual(["Name is missing."]);
-    expect(parse(["Ana Lima", "F", "", "30", "1:00"]).errors).toEqual(["Start 1: discipline is missing."]);
-    expect(parse(["Ana Lima", "F", "CWT", "", "1:00"]).errors).toEqual(["Start 1: AP is missing."]);
+    expect(say(parse(["", "F", "CWT", "30", "1:00"]).errors)).toEqual(["Name is missing."]);
+    expect(say(parse(["Ana Lima", "F", "", "30", "1:00"]).errors)).toEqual(["Start 1: discipline is missing."]);
+    expect(say(parse(["Ana Lima", "F", "CWT", "", "1:00"]).errors)).toEqual(["Start 1: AP is missing."]);
   });
 
   it("warnings every athlete shares are found once; row-specific ones aren't", () => {
@@ -269,7 +273,7 @@ describe("errors vs warnings", () => {
       autoMap(headers),
       { type: "DEPTH", maxStarts: 1 },
     );
-    expect(commonWarnings(parsed)).toEqual(["Start 1: dive time is missing."]);
+    expect(say(commonWarnings(parsed))).toEqual(["Start 1: dive time is missing."]);
     expect(commonWarnings(parsed.slice(0, 1))).toEqual([]); // one athlete: nothing to fold
   });
 });
@@ -301,8 +305,8 @@ describe("same name, different email", () => {
     ]);
     expect(a.draft!.starts[0]).toMatchObject({ discipline: "CWT" });
     expect(b.draft!.starts[0]).toMatchObject({ discipline: "FIM" });
-    expect(a.warnings).toContain("Possible duplicate of row 3: same name, different email. Both are kept.");
-    expect(b.warnings).toContain("Possible duplicate of row 2: same name, different email. Both are kept.");
+    expect(say(a.warnings)).toContain("Possible duplicate of row 3: same name, different email. Both are kept.");
+    expect(say(b.warnings)).toContain("Possible duplicate of row 2: same name, different email. Both are kept.");
   });
 
   it("still treats the same email, or a missing one, as a resubmission", () => {
@@ -311,8 +315,8 @@ describe("same name, different email", () => {
       ["Ana", "Ruiz", "", "FIM", "20"],
     ]);
     expect(a.draft).toBeNull();
-    expect(a.warnings).toContain("Replaced by row 3 (same athlete).");
-    expect(b.warnings.some((w) => w.startsWith("Possible duplicate"))).toBe(false);
+    expect(say(a.warnings)).toContain("Replaced by row 3 (same athlete).");
+    expect(say(b.warnings).some((w) => w.startsWith("Possible duplicate"))).toBe(false);
   });
 });
 
@@ -357,6 +361,6 @@ describe("parsePasted", () => {
   });
   it("falls back to CSV and rejects empty input", () => {
     expect(parsePasted("a,b\n1,2").rows).toEqual([["1", "2"]]);
-    expect(() => parsePasted("  \n")).toThrow(/Nothing/);
+    expect(() => parsePasted("  \n")).toThrow(expect.objectContaining<Partial<UserError>>({ msg: { key: "file.pasteEmpty" } }));
   });
 });

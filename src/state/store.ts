@@ -1,10 +1,11 @@
+import { msg, type Msg } from "~/i18n/message";
 import { formatCountry, type CountryFormat } from "~/lib/countries";
 import type { CompetitionType } from "~/lib/disciplines";
 import type { Logo } from "~/lib/export/logos";
 import { emptyCrew, type Crew } from "~/lib/export/crew";
 import type { SheetColumns, SheetKind } from "~/lib/export/table";
 import { DEFAULT_YARD_GUIDE, type YardGuide } from "~/lib/export/yards";
-import { autoMap, dayLabels, hasStart2, missingRequired, selectStart, type FieldKey, type Mapping } from "~/lib/import/columns";
+import { autoMap, hasStart2, missingRequired, numbersDays, selectStart, type FieldKey, type Mapping } from "~/lib/import/columns";
 import { detectCompetitionType, detectMaxStarts } from "~/lib/import/detect";
 import type { NamedSheet, SheetTable } from "~/lib/import/file";
 import { inferColumns, suggestEventName } from "~/lib/import/infer";
@@ -99,7 +100,7 @@ export interface DayList {
 
 /** What just happened, shown in a toast; `undo` offers to take it back. */
 export interface Notice {
-  text: string;
+  msg: Msg;
   undo: boolean;
 }
 
@@ -231,12 +232,12 @@ export type Action =
   | { type: "reset" };
 
 /**
- * "Day 1" / "Day 2" when the form has one section per day: each day is its
- * own start list. Other two-start files stay two starts on one list.
+ * True when the form has one section per day: each day is its own start
+ * list. Other two-start files stay two starts on one list.
  */
-export function formDays(source: Source | null): [string, string] | null {
+export function formDays(source: Source | null): boolean {
   const headers = source?.table.headers ?? [];
-  return hasStart2(autoMap(headers)) ? dayLabels(headers) : null;
+  return hasStart2(autoMap(headers)) && numbersDays(headers);
 }
 
 /** One day's columns of a two-day form, read as start 1; otherwise the whole mapping. */
@@ -250,7 +251,7 @@ export function parsedRows(state: Pick<AppState, "source" | "mapping" | "setting
   return parseRows(state.source.table.rows, mapping, {
     type: state.settings.type,
     maxStarts: detectMaxStarts(mapping),
-    selectedLabel: formDays(state.source)?.[day - 1],
+    day: formDays(state.source) ? day : undefined,
   });
 }
 
@@ -263,25 +264,24 @@ export function importKey(state: Pick<AppState, "source" | "mapping" | "settings
 
 export interface MissingColumn {
   key: FieldKey;
-  /** The field as the user sees it: "Day 2 discipline" on a two-day form. */
-  label: string;
+  /** The field as the user sees it: "Discipline", or "Day 2 discipline" on a two-day form. */
+  label: Msg;
 }
 
 /** Required fields with no column. While any is missing, no list can be built. */
 export function missingColumns(state: Pick<AppState, "source" | "mapping">): MissingColumn[] {
   if (!state.source) return [];
-  const days = formDays(state.source);
-  // "Name", "Discipline", "AP"; "Day 2 discipline" on a two-day form.
-  const short = (key: FieldKey, label: string) => (key === "fullName" ? "Name" : label.replace("Start 1 – ", ""));
-  const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-  if (!days) return missingRequired(state.mapping).map((f) => ({ key: f.key, label: capital(short(f.key, f.label)) }));
-  return ([1, 2] as const).flatMap((d) =>
-    missingRequired(dayMapping(state, d)).map((f) => ({
-      // A day's own column: start 1's field read through selectStart is that day's.
-      key: f.key.startsWith("s1") ? (f.key.replace("s1", `s${d}`) as FieldKey) : f.key,
-      label: f.key.startsWith("s1") ? `${days[d - 1]} ${short(f.key, f.label)}` : capital(short(f.key, f.label)),
-    })),
-  ).filter((f, i, all) => all.findIndex((g) => g.key === f.key) === i);
+  const byDay = formDays(state.source);
+  return (byDay ? ([1, 2] as const) : ([1] as const))
+    .flatMap((d) =>
+      missingRequired(dayMapping(state, d)).map((key): MissingColumn => {
+        if (key === "fullName") return { key, label: msg("missing.name") };
+        // A day's own column: start 1's field read through selectStart is that day's.
+        const field = key === "s1Ap" ? "Ap" : "Discipline";
+        return { key: `s${d}${field}`, label: msg(field === "Ap" ? "missing.ap" : "missing.discipline", { day: byDay ? d : "none" }) };
+      }),
+    )
+    .filter((f, i, all) => all.findIndex((g) => g.key === f.key) === i);
 }
 
 const edited = (state: AppState, id: string) =>
@@ -410,13 +410,12 @@ function loadResults(state: AppState, results: Results): AppState {
     const other = otherOf(base.day);
     if (resultMatches(base, results, other) > resultMatches(base, results, base.day)) base = switchDay(base, other);
   }
-  const n = results.rows.length;
   return {
     ...base,
     results,
     print: { ...base.print, sheet: "RESULTS" },
     step: "final",
-    notice: { text: `Read ${n} result${n === 1 ? "" : "s"}${base.twoDay ? ` for Day ${base.day}` : ""}.`, undo: false },
+    notice: { msg: msg("notice.results", { n: results.rows.length, day: dayValue(base) }), undo: false },
   };
 }
 
@@ -425,7 +424,7 @@ function loadSource(state: AppState, source: Source): AppState {
   const type = detectCompetitionType(source.table.rows, found.mapping);
   const { startTime, timeFormat, countryFormat } = state.settings;
   const settings = { ...defaultSettings(type), startTime, timeFormat, countryFormat };
-  const twoDay = !!formDays(source);
+  const twoDay = formDays(source);
   // The name from the file, unless the user named the event (kept across uploads).
   const suggested = !state.event.name || state.nameFromFile ? suggestEventName(source.filename) : "";
   return {
@@ -522,8 +521,9 @@ function slotOf(state: AppState, startId: string): { n: number; ot: number } | n
   return i < 0 ? null : { n: i + 1, ot: rows[i].ot };
 }
 
-const rowName = (row: RegRow | undefined) => `${row?.firstName ?? ""} ${row?.lastName ?? ""}`.trim() || "The athlete";
-const dayWord = (state: AppState) => (state.twoDay ? `the Day ${state.day} list` : "the list");
+const rowName = (row: RegRow | undefined) => `${row?.firstName ?? ""} ${row?.lastName ?? ""}`.trim() || msg("notice.theAthlete");
+/** For messages that name the day on a two-day form, and only then. */
+export const dayValue = (state: Pick<AppState, "twoDay" | "day">) => (state.twoDay ? state.day : "none");
 
 /** A fixed athlete's starts go where they belong on the shown day, or at the end of a list ordered by hand. */
 function place(state: AppState, rowId: string): AppState {
@@ -532,8 +532,10 @@ function place(state: AppState, rowId: string): AppState {
   const next = placeDay(state);
   const slot = slotOf(next, ids[0]);
   const name = rowName(state.registrations.find((r) => r.id === rowId));
-  const where = slot ? ` at #${slot.n}, OT ${formatClock(slot.ot, state.settings.timeFormat)}` : "";
-  return { ...next, notice: { text: `${name} added${where}.`, undo: true } };
+  const placed = slot
+    ? msg("notice.placedAt", { name, position: slot.n, ot: formatClock(slot.ot, state.settings.timeFormat) })
+    : msg("notice.placed", { name });
+  return { ...next, notice: { msg: placed, undo: true } };
 }
 
 function leaveOff(state: AppState, rowId: string): AppState {
@@ -546,7 +548,7 @@ function leaveOff(state: AppState, rowId: string): AppState {
     ...state,
     registrations: state.registrations.map((r) => (r.id === rowId ? { ...r, ...patch } : r)),
     editedRows: edited(state, rowId),
-    notice: { text: `${rowName(row)} is off ${dayWord(state)}.`, undo: true },
+    notice: { msg: msg("notice.leftOff", { name: rowName(row), day: dayValue(state) }), undo: true },
   };
 }
 
@@ -563,7 +565,7 @@ function editAp(state: AppState, startId: string, ap: string): AppState {
     editedRows: edited(state, row.id),
     // The order no longer follows the sort: Re-sort list shows it.
     manualOrder: true,
-    notice: { text: `${rowName(row)}: AP ${ap}${unit}. Their place stays until you re-sort.`, undo: true },
+    notice: { msg: msg("notice.ap", { name: rowName(row), ap: `${ap}${unit}` }), undo: true },
   };
 }
 
@@ -613,15 +615,13 @@ function apply(state: AppState, action: Action): AppState {
         sheet: action.sheet,
       });
       const built = build(loaded);
-      const n = action.table.rows.length;
-      const rows = `Read ${n} row${n === 1 ? "" : "s"}`;
-      const missing = missingColumns(built).length;
-      const text = !n
-        ? "The file has no rows."
-        : missing
-          ? `${rows}. One question before the start list.`
-          : `${rows}: ${built.registrations.length} athletes${built.twoDay ? ", 2 days" : ""}. ${built.twoDay ? "Start lists" : "Start list"} built.`;
-      return { ...built, notice: { text, undo: false } };
+      const rows = action.table.rows.length;
+      const read = !rows
+        ? msg("notice.fileEmpty")
+        : missingColumns(built).length
+          ? msg("notice.fileQuestion", { rows })
+          : msg(built.twoDay ? "notice.fileBuiltDays" : "notice.fileBuilt", { rows, athletes: built.registrations.length });
+      return { ...built, notice: { msg: read, undo: false } };
     }
     case "sheet": {
       const sheet = state.source?.sheets?.find((s) => s.name === action.name);
@@ -639,8 +639,7 @@ function apply(state: AppState, action: Action): AppState {
       const wasMissing = missingColumns(state).length > 0;
       const built = build(next);
       if (wasMissing && built !== next) {
-        const starts = eachDayStarts(built);
-        return { ...built, notice: { text: `Start list built: ${starts} starts.`, undo: false } };
+        return { ...built, notice: { msg: msg("notice.listBuilt", { n: eachDayStarts(built) }), undo: false } };
       }
       return built;
     }
@@ -651,7 +650,7 @@ function apply(state: AppState, action: Action): AppState {
       const typed = withType(state, action.competition);
       const fresh = eachDay(typed, (s) => ({ ...s, manualOrder: false }));
       const built = build(fresh);
-      return { ...built, notice: { text: `Now a ${action.competition === "POOL" ? "pool" : "depth"} competition. Lists sorted again.`, undo: true } };
+      return { ...built, notice: { msg: msg("notice.type", { type: action.competition }), undo: true } };
     }
     case "updateRow":
       return {
@@ -686,7 +685,7 @@ function apply(state: AppState, action: Action): AppState {
         ...state,
         registrations: state.registrations.filter((r) => r.id !== action.id),
         editedRows: edited(state, action.id),
-        notice: { text: `${rowName(row)} deleted.`, undo: true },
+        notice: { msg: msg("notice.deleted", { name: rowName(row) }), undo: true },
       };
     }
     case "removeStart": {
@@ -702,7 +701,7 @@ function apply(state: AppState, action: Action): AppState {
           r.id === id ? removeStart(r, Number(n) as 1 | 2, state.settings.type, state.maxStarts, day) : r,
         ),
         editedRows: edited(state, id),
-        notice: { text: `${rowName(row)}: start off ${dayWord(state)}. Put it back on Athletes.`, undo: true },
+        notice: { msg: msg("notice.startOff", { name: rowName(row), day: dayValue(state) }), undo: true },
       };
     }
     case "place":
@@ -715,12 +714,11 @@ function apply(state: AppState, action: Action): AppState {
       return { ...state, maxStarts: action.maxStarts };
     case "generate": {
       const next = generateDay(action.settings ? { ...state, settings: action.settings } : state);
-      return { ...next, notice: { text: "List sorted again.", undo: state.entries.length > 0 } };
+      return { ...next, notice: { msg: msg("notice.sorted"), undo: state.entries.length > 0 } };
     }
     case "append": {
       const next = appendDay(state);
-      const n = next.entries.length - state.entries.length;
-      return { ...next, notice: { text: `${n} start${n === 1 ? "" : "s"} added at the end.`, undo: true } };
+      return { ...next, notice: { msg: msg("notice.appended", { n: next.entries.length - state.entries.length }), undo: true } };
     }
     case "settings": {
       const { countryFormat } = action.settings;
@@ -744,7 +742,7 @@ function apply(state: AppState, action: Action): AppState {
         ...state,
         entries: sortEntriesBy(state.entries, byId, action.column, action.dir, state.settings),
         manualOrder: false,
-        notice: { text: "Sorted between breaks.", undo: true },
+        notice: { msg: msg("notice.sortedColumn"), undo: true },
       };
     }
     case "event": {
@@ -787,10 +785,10 @@ function apply(state: AppState, action: Action): AppState {
     case "remark": {
       const results = state.results && setRemark(state.results, action.row, action.text);
       if (!results || results === state.results) return state;
-      return { ...state, results, notice: { text: `Remark changed for ${remarkRows(results)[action.row].name}.`, undo: true } };
+      return { ...state, results, notice: { msg: msg("notice.remark", { name: remarkRows(results)[action.row].name }), undo: true } };
     }
     case "clearResults":
-      return { ...state, results: null, notice: { text: "Back to the blank form.", undo: true } };
+      return { ...state, results: null, notice: { msg: msg("notice.resultsCleared"), undo: true } };
     case "step":
       return { ...state, step: action.step };
     case "demo": {
@@ -846,14 +844,14 @@ export function reducer(state: AppState, action: Action): AppState {
     const history = state.history.slice(0, -1);
     // The screen, event details, sheet options and logos stay as they are; the rest is as it was.
     const { step, event, nameFromFile, print, logos, savedLogos } = state;
-    return { ...prev, step, event, nameFromFile, print, logos, savedLogos, history, notice: { text: "Undone.", undo: history.length > 0 } };
+    return { ...prev, step, event, nameFromFile, print, logos, savedLogos, history, notice: { msg: msg("notice.undone"), undo: history.length > 0 } };
   }
   const applied = apply(state, action);
   if (applied === state) return state;
   const next = LOGO_ACTIONS.has(action.type) ? { ...applied, savedLogos: applied.logos } : applied;
   if (UNDOABLE.has(action.type)) {
     const snapshot = { ...state, history: [], notice: null };
-    const notice = next.notice !== state.notice ? next.notice : { text: "Done.", undo: true };
+    const notice = next.notice !== state.notice ? next.notice : { msg: msg("notice.done"), undo: true };
     return { ...next, history: [...state.history, snapshot].slice(-MAX_HISTORY), notice };
   }
   if (NEUTRAL.has(action.type)) return next;

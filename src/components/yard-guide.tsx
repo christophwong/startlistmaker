@@ -1,3 +1,4 @@
+import { t } from "~/i18n";
 import type { SheetKind } from "~/lib/export/table";
 import type { GuidePlace, YardGuide } from "~/lib/export/yards";
 import { Field, Segmented } from "./ui";
@@ -35,43 +36,43 @@ export function YardGuideOptions({
           onChange={(e) => set({ sheets: e.target.checked ? [...guide.sheets, sheet] : guide.sheets.filter((s) => s !== sheet) })}
           className="size-4 accent-accent"
         />
-        Yards → meters guide
+        {t("yards.show")}
       </label>
       {on ? (
         <>
           <Segmented
-            label="Guide goes"
+            label={t("yards.place")}
             name="guidePlace"
             value={guide.place}
             onChange={(v) => set({ place: v as GuidePlace })}
             options={[
-              { value: "HEADER", label: "Beside the title" },
-              { value: "AFTER", label: "After the list" },
+              { value: "HEADER", label: t("yards.placeHeader") },
+              { value: "AFTER", label: t("yards.placeAfter") },
             ]}
           />
           <div className="grid grid-cols-2 gap-3">
             <Field
-              label="Pool length"
+              label={t("yards.length")}
               name="guideLength"
               type="number"
               min={10}
               max={100}
               defaultValue={guide.lengthYd}
-              hint="yards"
+              hint={t("yards.unit")}
               onChange={(e) => {
                 const n = whole(e.target.value, 10, 100);
                 if (n !== undefined) set({ lengthYd: n });
               }}
             />
             <Field
-              label="Up to"
+              label={t("yards.upTo")}
               name="guideUpTo"
               type="number"
               min={10}
               max={5000}
               defaultValue={guide.upToYd ?? ""}
               placeholder={String(autoUpTo)}
-              hint={guide.upToYd === null ? "yards, blank = automatic" : "yards"}
+              hint={t(guide.upToYd === null ? "yards.unitAuto" : "yards.unit")}
               onChange={(e) => {
                 if (!e.target.value.trim()) return set({ upToYd: null });
                 const n = whole(e.target.value, 10, 5000);
@@ -81,7 +82,7 @@ export function YardGuideOptions({
           </div>
         </>
       ) : (
-        <p className="-mt-2 text-xs text-muted">A conversion table for pools measured in yards.</p>
+        <p className="-mt-2 text-xs text-muted">{t("yards.hint")}</p>
       )}
     </div>
   );

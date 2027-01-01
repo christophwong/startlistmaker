@@ -1,3 +1,4 @@
+import { msg, msgId, type Msg } from "~/i18n/message";
 import {
   isDiscipline,
   isNoStart,
@@ -10,7 +11,7 @@ import {
 } from "../disciplines";
 import { parseDuration } from "../time";
 import type { Gender } from "../startlist/types";
-import type { FieldKey, Mapping } from "./columns";
+import { slotName, type FieldKey, type Mapping } from "./columns";
 
 export interface StartDraft {
   startNumber: 1 | 2;
@@ -33,14 +34,16 @@ export interface RegistrationDraft {
 
 /**
  * Only what the scheduler can't work without is an error (name, discipline,
- * AP); everything else is a warning and the row still imports.
+ * AP); everything else is a warning and the row still imports. The messages
+ * are the ones Athletes shows for the same row (lib/registrations.ts); what
+ * the athlete typed is always the value `raw`.
  */
 export interface ParsedRow {
   /** 1-based spreadsheet row number (header is row 1) */
   rowNumber: number;
   draft: RegistrationDraft | null;
-  errors: string[];
-  warnings: string[];
+  errors: Msg[];
+  warnings: Msg[];
   /** Start 1 left blank: a resubmission that only updates start 2. */
   partial: boolean;
 }
@@ -49,14 +52,11 @@ export interface ImportContext {
   type: CompetitionType;
   maxStarts: number;
   /**
-   * Set when one day/start of a multi-day form is imported ("Day 2"). Rows
-   * with nothing in that day's columns are skipped instead of failing.
+   * Set when one day of a multi-day form is imported. Rows with nothing in
+   * that day's columns are skipped instead of failing.
    */
-  selectedLabel?: string;
+  day?: 1 | 2;
 }
-
-/** The note on a row with nothing in one day's columns ("Day 2"). */
-export const noEntry = (label: string) => `No ${label} entry. This row is skipped.`;
 
 export function parseGender(raw: string): Gender | null {
   const s = raw.trim().toLowerCase();
@@ -84,57 +84,46 @@ function parseStart(
   n: 1 | 2,
   get: (k: FieldKey) => string,
   ctx: ImportContext,
-  errors: string[],
-  warnings: string[],
+  errors: Msg[],
+  warnings: Msg[],
 ): StartDraft | null {
   // One day imported on its own reads that day's columns as start 1, so name the day.
-  const p = ctx.selectedLabel ?? `Start ${n}`;
+  const where = ctx.day ? slotName(ctx.day, true) : slotName(n, false);
   const rawDiscipline = get(`s${n}Discipline`);
   const rawAp = get(`s${n}Ap`);
   const rawPb = get(`s${n}Pb`);
   const rawTime = get(`s${n}DiveTime`);
 
   if (startIsBlank(n, get)) {
-    if (n === 2 && rawAp) warnings.push(`${p}: AP given without a discipline. The AP is ignored.`);
+    if (n === 2 && rawAp) warnings.push(msg("row.apIgnored", { where }));
     return null;
   }
 
   if (namesSeveralDisciplines(rawDiscipline, ctx.type)) {
-    errors.push(`${p}: "${rawDiscipline}" is more than one discipline. Pick one.`);
+    errors.push(msg("row.disciplineSeveral", { where, raw: rawDiscipline }));
     return null;
   }
-  const other: CompetitionType = ctx.type === "POOL" ? "DEPTH" : "POOL";
   const discipline = normalizeDiscipline(rawDiscipline, ctx.type);
   if (!discipline) {
-    errors.push(`${p}: unknown discipline "${rawDiscipline}".`);
+    errors.push(msg("row.disciplineUnknown", { where, raw: rawDiscipline }));
     return null;
   }
   if (!isDiscipline(discipline, ctx.type)) {
-    errors.push(
-      `${p}: ${discipline} is a ${other.toLowerCase()} discipline, not allowed in a ${ctx.type.toLowerCase()} competition.`,
-    );
+    errors.push(msg("row.disciplineOtherType", { where, discipline, type: ctx.type === "POOL" ? "DEPTH" : "POOL" }));
     return null;
   }
 
-  const unit = isTimedDiscipline(discipline) ? "a time (m:ss)" : "in meters";
+  const unit = isTimedDiscipline(discipline) ? "time" : "meters";
   const ap = parsePerformance(discipline, rawAp);
-  if (ap === null) {
-    errors.push(
-      rawAp ? `${p}: AP "${rawAp}" isn't ${unit}.` : `${p}: AP is missing.`,
-    );
-  }
+  if (ap === null) errors.push(rawAp ? msg("row.apUnreadable", { where, unit }) : msg("row.apMissing", { where }));
   const pb = parsePerformance(discipline, rawPb);
-  if (rawPb && pb === null) warnings.push(`${p}: PB "${rawPb}" isn't ${unit}. It's ignored.`);
+  if (rawPb && pb === null) warnings.push(msg("row.pbUnreadable", { where, unit }));
 
   let diveTimeSec = parseDuration(rawTime);
   if (diveTimeSec === null && isTimedDiscipline(discipline) && ap !== null) {
     diveTimeSec = ap; // a static's dive time is its AP
   }
-  if (diveTimeSec === null) {
-    warnings.push(
-      rawTime ? `${p}: dive time "${rawTime}" isn't m:ss. It's ignored.` : `${p}: dive time is missing.`,
-    );
-  }
+  if (diveTimeSec === null) warnings.push(msg(rawTime ? "row.diveTimeUnreadable" : "row.diveTimeMissing", { where }));
 
   if (ap === null) return null;
   return { startNumber: n, discipline, ap, pb, diveTimeSec };
@@ -156,12 +145,12 @@ export function parseRow(
     const i = mapping[k];
     return i === undefined ? "" : String(row[i] ?? "").trim();
   };
-  const errors: string[] = [];
-  const warnings: string[] = [];
+  const errors: Msg[] = [];
+  const warnings: Msg[] = [];
 
   const s1Blank = startIsBlank(1, get);
-  if (ctx.selectedLabel && s1Blank && !get("s1Ap") && !get("s1DiveTime")) {
-    return { rowNumber, draft: null, errors, warnings: [noEntry(ctx.selectedLabel)], partial: false };
+  if (ctx.day && s1Blank && !get("s1Ap") && !get("s1DiveTime")) {
+    return { rowNumber, draft: null, errors, warnings: [msg("row.noEntry", { day: ctx.day })], partial: false };
   }
 
   let firstName = fixAllCaps(get("firstName"));
@@ -172,14 +161,12 @@ export function parseRow(
     lastName ||= parts.length > 1 ? parts.pop()! : "";
     firstName ||= parts.join(" ");
   }
-  if (!firstName && !lastName) errors.push("Name is missing.");
-  else if (!lastName) warnings.push("Last name is missing.");
+  if (!firstName && !lastName) errors.push(msg("row.nameMissing"));
+  else if (!lastName) warnings.push(msg("row.lastNameMissing"));
 
   const rawGender = get("gender");
   const gender = parseGender(rawGender);
-  if (!gender) {
-    warnings.push(rawGender ? `Gender "${rawGender}" isn't male, female or other. It's left blank.` : "Gender is missing.");
-  }
+  if (!gender) warnings.push(rawGender ? msg("row.genderUnknown", { raw: rawGender }) : msg("row.genderMissing"));
 
   let emergencyName = get("emergencyName");
   let emergencyPhone = get("emergencyPhone");
@@ -192,12 +179,12 @@ export function parseRow(
   if (s1) starts.push(s1);
   const s2 = parseStart(2, get, ctx, errors, warnings);
   if (s2) {
-    if (ctx.maxStarts < 2) warnings.push("Start 2 is ignored: this competition has one start per athlete.");
+    if (ctx.maxStarts < 2) warnings.push(msg("row.start2Ignored"));
     else starts.push(s2);
   }
 
   const partial = s1Blank && !!s2 && ctx.maxStarts >= 2;
-  if (s1Blank && !partial) errors.push(`${ctx.selectedLabel ?? "Start 1"}: discipline is missing.`);
+  if (s1Blank && !partial) errors.push(msg("row.disciplineMissing", { where: slotName(ctx.day ?? 1, !!ctx.day) }));
 
   const draft: RegistrationDraft | null = errors.length
     ? null
@@ -295,32 +282,26 @@ export function parseRows(rows: string[][], mapping: Mapping, ctx: ImportContext
   for (const [i, { merged }] of replacedBy) {
     let last = replacedBy.get(i)!.by;
     while (replacedBy.has(last)) last = replacedBy.get(last)!.by;
-    const row = parsed[last].rowNumber;
-    parsed[i].warnings.push(
-      merged ? `Merged into row ${row} (same athlete).` : `Replaced by row ${row} (same athlete).`,
-    );
+    parsed[i].warnings.push(msg(merged ? "row.merged" : "row.replaced", { row: parsed[last].rowNumber }));
   }
   for (const i of holders) {
     const p = parsed[i];
-    if (p.partial && !p.draft!.starts.some((s) => s.startNumber === 1)) {
-      p.warnings.push("Start 1 is empty, so this athlete has only start 2.");
-    }
+    if (p.partial && !p.draft!.starts.some((s) => s.startNumber === 1)) p.warnings.push(msg("row.start2Only"));
     const twins = holders.filter((j) => j !== i && athleteKey(parsed[j].draft!) === athleteKey(p.draft!));
-    if (twins.length) {
-      const rows = twins.map((j) => parsed[j].rowNumber).join(", ");
-      p.warnings.push(`Possible duplicate of row ${rows}: same name, different email. Both are kept.`);
-    }
+    if (twins.length) p.warnings.push(msg("row.sameNameOtherEmail", { rows: twins.map((j) => parsed[j].rowNumber) }));
   }
   return parsed;
 }
+
+export const hasMsg = (list: Msg[], m: Msg): boolean => list.some((x) => msgId(x) === msgId(m));
 
 /**
  * Warnings that every imported athlete has, such as "Gender is missing."
  * when the form has no such question. They're shown once, not on every row,
  * so the row-specific ones stand out.
  */
-export function commonWarnings(parsed: ParsedRow[]): string[] {
+export function commonWarnings(parsed: ParsedRow[]): Msg[] {
   const ready = parsed.filter((p) => p.draft);
   if (ready.length < 2) return [];
-  return ready[0].warnings.filter((w) => ready.every((p) => p.warnings.includes(w)));
+  return ready[0].warnings.filter((w) => ready.every((p) => hasMsg(p.warnings, w)));
 }

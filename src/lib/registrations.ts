@@ -1,3 +1,4 @@
+import { msg, type Msg } from "~/i18n/message";
 import { countryCode } from "./countries";
 import {
   formatPerformance,
@@ -9,7 +10,7 @@ import {
   parsePerformance,
   type CompetitionType,
 } from "./disciplines";
-import type { FieldKey, Mapping } from "./import/columns";
+import { slotName, type FieldKey, type Mapping } from "./import/columns";
 import { athleteKey, parseGender, sameAthlete, type ParsedRow } from "./import/rows";
 import type { EngineStartWithAthlete } from "./startlist/types";
 import { formatDuration, parseDuration } from "./time";
@@ -56,8 +57,8 @@ export type CellKey =
   | `s${1 | 2}.${keyof RegStart}`;
 
 export interface RowCheck {
-  errors: Partial<Record<CellKey, string>>;
-  warnings: Partial<Record<CellKey, string>>;
+  errors: Partial<Record<CellKey, Msg>>;
+  warnings: Partial<Record<CellKey, Msg>>;
   starts: EngineStartWithAthlete[];
   /** Checked for one day and nothing is entered for it: not diving that day, not an error. */
   notEntered?: boolean;
@@ -97,15 +98,12 @@ export function checkRow(row: RegRow, type: CompetitionType, maxStarts: 1 | 2, o
 
   const firstName = row.firstName.trim();
   const lastName = row.lastName.trim();
-  if (!firstName && !lastName) errors.name = "Name is missing.";
+  if (!firstName && !lastName) errors.name = msg("row.nameMissing");
   const gender = parseGender(row.gender);
-  if (!gender) warnings.gender = row.gender.trim() ? `Gender "${row.gender}" isn't M, F or X.` : "Gender is missing.";
+  if (!gender) warnings.gender = row.gender.trim() ? msg("row.genderUnknown", { raw: row.gender }) : msg("row.genderMissing");
   // The list shows the IOC code or full name (startsOf); an unknown country is shown as typed.
-  if (row.country.trim() && !countryCode(row.country)) {
-    warnings.country = `Country "${row.country.trim()}" isn't one the app knows. Type its 3-letter code (e.g. CAN).`;
-  }
+  if (row.country.trim() && !countryCode(row.country)) warnings.country = msg("row.countryUnknown", { raw: row.country.trim() });
 
-  const other = type === "POOL" ? "depth" : "pool";
   const off: (1 | 2)[] = [];
   for (const n of day ? [day] : ([1, 2] as const)) {
     if (!day && n > maxStarts) break;
@@ -116,34 +114,34 @@ export function checkRow(row: RegRow, type: CompetitionType, maxStarts: 1 | 2, o
     }
     const s = row.starts[n - 1];
     const k = (f: keyof RegStart) => `s${n}.${f}` as CellKey;
-    const p = day ? `Day ${n}` : `Start ${n}`;
+    const where = slotName(n, !!day);
     if (isBlank(s)) {
-      if (!day && n === 1 && isBlank(row.starts[1]) && !row.startOff?.[1]) errors[k("discipline")] = `${p}: discipline is missing.`;
-      if (s.ap.trim()) warnings[k("ap")] = `${p}: AP given without a discipline. The AP is ignored.`;
+      if (!day && n === 1 && isBlank(row.starts[1]) && !row.startOff?.[1]) errors[k("discipline")] = msg("row.disciplineMissing", { where });
+      if (s.ap.trim()) warnings[k("ap")] = msg("row.apIgnored", { where });
       continue;
     }
     if (namesSeveralDisciplines(s.discipline, type)) {
-      errors[k("discipline")] = `${p}: "${s.discipline}" is more than one discipline. Pick one.`;
+      errors[k("discipline")] = msg("row.disciplineSeveral", { where, raw: s.discipline });
       continue;
     }
     const discipline = normalizeDiscipline(s.discipline, type);
     if (!discipline) {
-      errors[k("discipline")] = `${p}: unknown discipline "${s.discipline}".`;
+      errors[k("discipline")] = msg("row.disciplineUnknown", { where, raw: s.discipline });
       continue;
     }
     if (!isDiscipline(discipline, type)) {
-      errors[k("discipline")] = `${p}: ${discipline} is a ${other} discipline.`;
+      errors[k("discipline")] = msg("row.disciplineOtherType", { where, discipline, type: type === "POOL" ? "DEPTH" : "POOL" });
       continue;
     }
-    const unit = isTimedDiscipline(discipline) ? "a time (m:ss)" : "in meters";
+    const unit = isTimedDiscipline(discipline) ? "time" : "meters";
     const ap = parsePerformance(discipline, s.ap);
-    if (ap === null) errors[k("ap")] = s.ap.trim() ? `${p}: AP isn't ${unit}.` : `${p}: AP is missing.`;
+    if (ap === null) errors[k("ap")] = s.ap.trim() ? msg("row.apUnreadable", { where, unit }) : msg("row.apMissing", { where });
     const pb = parsePerformance(discipline, s.pb);
-    if (s.pb.trim() && pb === null) warnings[k("pb")] = `${p}: PB isn't ${unit}. It's ignored.`;
+    if (s.pb.trim() && pb === null) warnings[k("pb")] = msg("row.pbUnreadable", { where, unit });
     let diveTimeSec = parseDuration(s.diveTime);
     if (diveTimeSec === null && isTimedDiscipline(discipline) && ap !== null) diveTimeSec = ap;
     if (diveTimeSec === null) {
-      warnings[k("diveTime")] = s.diveTime.trim() ? `${p}: dive time isn't m:ss. It's ignored.` : `${p}: dive time is missing.`;
+      warnings[k("diveTime")] = msg(s.diveTime.trim() ? "row.diveTimeUnreadable" : "row.diveTimeMissing", { where });
     }
     if (ap === null || errors.name) continue;
     starts.push({
@@ -200,10 +198,9 @@ export function checkRows(rows: RegRow[], type: CompetitionType, maxStarts: 1 | 
   }
   for (const same of byName.values()) {
     for (const r of same) {
-      const others = same.filter((o) => o !== r).map((o) => (o.rowNumber ? `row ${o.rowNumber}` : "an added athlete"));
+      const others = same.filter((o) => o !== r).map((o) => (o.rowNumber ? msg("row.number", { row: o.rowNumber }) : msg("row.addedAthlete")));
       if (!others.length) continue;
-      checks.get(r.id)!.warnings.name ??=
-        `Possible duplicate of ${others.join(", ")} (same name). If it's the same athlete, delete one or uncheck "On list".`;
+      checks.get(r.id)!.warnings.name ??= msg("row.sameName", { others });
     }
   }
   return checks;

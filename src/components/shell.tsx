@@ -1,3 +1,5 @@
+import { t } from "~/i18n";
+
 /** The app mark: three lane lines on the accent square (the favicon's shape). */
 export function LogoMark() {
   return (
@@ -15,18 +17,15 @@ export function LogoMark() {
   );
 }
 
-/** Tooltip for Save project buttons. */
-export const SAVE_PROJECT_HINT = "Downloads a file you can open on this site later to carry on";
-
 /** What "Local only" means, in the header's privacy popover. */
 export function PrivacyText() {
   return (
     <div className="space-y-2 text-ink-2">
-      <p className="font-semibold text-ink">Athlete data stays in this browser</p>
+      <p className="font-semibold text-ink">{t("privacy.title")}</p>
       <ul className="list-disc space-y-1 pl-5">
-        <li>Files are read on your device.</li>
-        <li>Start lists and athlete data are never uploaded or shared.</li>
-        <li>No account.</li>
+        <li>{t("privacy.read")}</li>
+        <li>{t("privacy.never")}</li>
+        <li>{t("privacy.noAccount")}</li>
       </ul>
     </div>
   );

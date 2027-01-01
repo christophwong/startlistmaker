@@ -5,10 +5,12 @@ import { HelpDialog } from "~/components/help";
 import { ChevronIcon, HelpIcon, LockIcon, MoonIcon, MoreIcon, SunIcon, TrashIcon } from "~/components/icons";
 import { NOT_ON_LIST_ID } from "~/components/not-on-list";
 import { Popover } from "~/components/popover";
-import { LogoMark, PrivacyText, SAVE_PROJECT_HINT } from "~/components/shell";
+import { LogoMark, PrivacyText } from "~/components/shell";
 import { Toast } from "~/components/toast";
 import { Button, buttonClass, cx } from "~/components/ui";
 import { EventHeader, ImportBar, WorkspaceTabs } from "~/components/workspace";
+import { LOCALE, t } from "~/i18n";
+import type { MessageKey } from "~/i18n/message";
 import { loadSample, type SampleKind } from "~/samples";
 import { clearStorage, downloadProject, getRemember, openingState, saveLogos, saveState, setRemember } from "~/state/persist";
 import { formatEventDate } from "~/lib/format";
@@ -25,10 +27,10 @@ const OfficialsStep = lazy(() => import("~/steps/OfficialsStep").then((m) => ({ 
 const ColumnsDrawer = lazy(() => import("~/components/columns-drawer").then((m) => ({ default: m.ColumnsDrawer })));
 
 /** None of them is a gate: the list is built on upload, and fixes happen from it. */
-const TABS: [Step, string][] = [
-  ["list", "Start list"],
-  ["data", "Athletes"],
-  ["final", "Print & export"],
+const TABS: [Step, MessageKey][] = [
+  ["list", "tabs.list"],
+  ["data", "tabs.athletes"],
+  ["final", "tabs.print"],
 ];
 
 export default function App() {
@@ -55,7 +57,7 @@ export default function App() {
       const m = location.hash.match(/^#demo(?:-(pool|depth))?$/);
       if (!m) return;
       history.replaceState(null, "", location.pathname);
-      if (hasWork.current && (initial || !confirm("Open the demo? This replaces your current start list."))) return;
+      if (hasWork.current && (initial || !confirm(t("header.demoConfirm")))) return;
       void loadSample((m[1] ?? "depth") as SampleKind).then((s) =>
         dispatch({ type: "demo", filename: s.filename, table: s.table, event: s.event }),
       );
@@ -86,7 +88,7 @@ export default function App() {
     setRemember(value, state);
   };
   const clearAll = () => {
-    if (!confirm("Clear all data? This removes the athletes, start lists, results and logos from this device.")) return;
+    if (!confirm(t("header.clearAllConfirm"))) return;
     clearStorage();
     setRememberState(false);
     dispatch({ type: "reset" });
@@ -118,9 +120,9 @@ export default function App() {
     setTheme(next);
   };
 
-  const themeLabel = theme === "dark" ? "Switch to light mode" : "Switch to dark mode";
+  const themeLabel = t(theme === "dark" ? "header.lightMode" : "header.darkMode");
   const ThemeIcon = theme === "dark" ? SunIcon : MoonIcon;
-  const sessionLabel = remember ? "Saved on this device" : "Temporary session";
+  const sessionLabel = t(remember ? "header.sessionSaved" : "header.sessionTemporary");
   const dataItems = (close: () => void) => (
     <div className="space-y-3">
       <label className="flex items-start gap-2">
@@ -131,10 +133,8 @@ export default function App() {
           className="mt-1 accent-accent"
         />
         <span>
-          <span className="block font-medium">Remember on this device</span>
-          <span className="block text-xs text-muted">
-            {remember ? "Kept after the tab closes." : "Cleared when the tab closes, except your logos."}
-          </span>
+          <span className="block font-medium">{t("header.remember")}</span>
+          <span className="block text-xs text-muted">{t(remember ? "header.rememberOn" : "header.rememberOff")}</span>
         </span>
       </label>
       <Button
@@ -146,7 +146,7 @@ export default function App() {
           clearAll();
         }}
       >
-        <TrashIcon /> Clear all data
+        <TrashIcon /> {t("header.clearAll")}
       </Button>
     </div>
   );
@@ -171,7 +171,7 @@ export default function App() {
               className="mr-2 inline-flex min-h-8 items-center gap-1.5 rounded-full bg-ok-bg px-3 text-xs font-medium text-ok-fg ring-1 ring-inset ring-ok-line"
               label={
                 <>
-                  <LockIcon className="size-3.5" /> Local only
+                  <LockIcon className="size-3.5" /> {t("header.localOnly")}
                 </>
               }
               panelClassName="w-80"
@@ -182,11 +182,11 @@ export default function App() {
               <ThemeIcon />
             </button>
             <Button variant="ghost" size="sm" onClick={() => setHelp(true)} aria-haspopup="dialog">
-              Help
+              {t("header.help")}
             </Button>
             {hasData && (
-              <Button variant="ghost" size="sm" onClick={saveProject} title={SAVE_PROJECT_HINT}>
-                Save project
+              <Button variant="ghost" size="sm" onClick={saveProject} title={t("common.saveProjectHint")}>
+                {t("common.saveProject")}
               </Button>
             )}
             {canClear && (
@@ -206,14 +206,14 @@ export default function App() {
 
           <div className="flex items-center gap-1 sm:hidden">
             <Popover
-              ariaLabel="Local only: athlete data stays in this browser"
+              ariaLabel={t("header.localOnlyLabel")}
               className={cx(iconButton, "text-ok-fg")}
               label={<LockIcon />}
               panelClassName="w-80"
             >
               {() => <PrivacyText />}
             </Popover>
-            <Popover ariaLabel="Menu" className={iconButton} label={<MoreIcon />}>
+            <Popover ariaLabel={t("header.menu")} className={iconButton} label={<MoreIcon />}>
               {(close) => (
                 <div className="space-y-1">
                   <button
@@ -225,7 +225,7 @@ export default function App() {
                     aria-haspopup="dialog"
                     className="flex min-h-11 w-full items-center gap-2 rounded-lg px-2 font-medium hover:bg-sunken"
                   >
-                    <HelpIcon /> Help
+                    <HelpIcon /> {t("header.help")}
                   </button>
                   <button
                     type="button"
@@ -243,8 +243,8 @@ export default function App() {
                       }}
                       className="flex min-h-11 w-full flex-col justify-center rounded-lg px-2 text-left hover:bg-sunken"
                     >
-                      <span className="font-medium">Save project</span>
-                      <span className="text-xs text-muted">{SAVE_PROJECT_HINT}</span>
+                      <span className="font-medium">{t("common.saveProject")}</span>
+                      <span className="text-xs text-muted">{t("common.saveProjectHint")}</span>
                     </button>
                   )}
                   {canClear && (
@@ -267,7 +267,7 @@ export default function App() {
               // The judge and safety names screen is part of Print & export.
               current={state.step === "officials" ? "final" : state.step}
               onStep={(step) => dispatch({ type: "step", step })}
-              tabs={TABS.map(([step, label]) => ({ step, label, enabled: reachable(state, step) }))}
+              tabs={TABS.map(([step, label]) => ({ step, label: t(label), enabled: reachable(state, step) }))}
             />
             <EventHeader state={state} dispatch={dispatch} />
             <ImportBar
@@ -286,7 +286,7 @@ export default function App() {
             onChange={(day) => dispatch({ type: "day", day })}
             tabs={([1, 2] as const).map((day) => {
               const date = dayList(state, day)?.date;
-              return { day, date: date ? formatEventDate(date) : "", starts: startsOf({ ...state, day }).length };
+              return { day, date: date ? formatEventDate(date, LOCALE) : "", starts: startsOf({ ...state, day }).length };
             })}
           />
         )}
@@ -303,7 +303,7 @@ export default function App() {
           {state.step === "list" && <ListStep key={state.day} state={state} dispatch={dispatch} onColumns={openColumns} />}
           {state.step === "final" && <FinalStep key={state.day} state={state} dispatch={dispatch} />}
           {state.step === "officials" && (
-            <Suspense fallback={<p className="text-muted">Loading…</p>}>
+            <Suspense fallback={<p className="text-muted">{t("common.loading")}</p>}>
               <OfficialsStep key={state.day} state={state} dispatch={dispatch} />
             </Suspense>
           )}
@@ -318,9 +318,9 @@ export default function App() {
         <Toast notice={state.notice} onUndo={undo} onDismiss={dismiss} />
 
         <footer className="no-print mt-16 border-t border-line pt-4 text-xs text-muted">
-          © 2026 Christoph Wong · Start List Maker, for AIDA world apnea competitions ·{" "}
+          © 2026 Christoph Wong · {t("footer.about")} ·{" "}
           <a className="hover:text-ink hover:underline" href={contactUrl("Start List Maker")}>
-            Feedback: {CONTACT_EMAIL}
+            {t("footer.feedback", { email: CONTACT_EMAIL })}
           </a>
         </footer>
       </div>

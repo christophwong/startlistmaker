@@ -1,5 +1,5 @@
 import Papa from "papaparse";
-import { formatPerformance } from "../disciplines";
+import { formatPerformance, type CompetitionType } from "../disciplines";
 import type { EngineStartWithAthlete, ScheduledRow } from "../startlist/types";
 import { formatClock, formatDuration, type TimeFormat } from "../time";
 import { crewAt, emptyCrew, lanesInUse, unusedZones, type Crew } from "./crew";
@@ -7,7 +7,9 @@ import { crewAt, emptyCrew, lanesInUse, unusedZones, type Crew } from "./crew";
 /**
  * The finished start list as plain cells, shared by the print view, CSV and
  * XLSX so every format has the same columns. One list, several sheets: each
- * sheet kind is a column preset over the same scheduled rows.
+ * sheet kind is a column preset over the same scheduled rows. The sheets are
+ * in English whatever the app's language (AIDA events are international, and
+ * the results upload looks for these headings), so this text isn't in src/i18n.
  */
 
 /**
@@ -32,7 +34,7 @@ export interface ExportOptions {
   sheet?: SheetKind;
   timeFormat: TimeFormat;
   showLane: boolean;
-  /** "Zone" for static and depth lines, "Lane" for dynamic pools. */
+  /** See laneLabel(). */
   laneLabel: string;
   /** Athlete sheet only. */
   showWarmup: boolean;
@@ -44,6 +46,9 @@ export interface ExportOptions {
   /** This sheet's renamed and hidden columns. */
   columns?: SheetColumns;
 }
+
+/** The sheet's heading for the lane column: pools have lanes, depth has lines / zones. */
+export const laneLabel = (type: CompetitionType) => (type === "POOL" ? "Lane" : "Zone");
 
 export type ExportRow =
   | {
@@ -93,8 +98,6 @@ function columns(o: ExportOptions, rows: ScheduledRow[]): Column[] {
   const ot: Column = { id: "ot", header: "OT", cell: (r) => fmt(r.ot) };
   const wt: Column = { id: "wt", header: "WT", cell: (r) => fmt(r.wt) };
   const lane: Column[] = o.showLane ? [{ id: "lane", header: o.laneLabel, cell: (r) => String(r.laneNo) }] : [];
-  // "RESULT" → id "result".
-  const blank = (...headers: string[]): Column[] => headers.map((header) => ({ id: header.toLowerCase(), header }));
 
   switch (o.sheet ?? "ATHLETES") {
     case "ATHLETES":
@@ -112,7 +115,20 @@ function columns(o: ExportOptions, rows: ScheduledRow[]): Column[] {
       ];
     // As on the ECAC judge sheet: short headers, since the blank columns need the width.
     case "JUDGES":
-      return [name, gender("Sex"), country, discipline("Disc"), ap, ot, ...lane, ...blank("RP", "RESULT", "Remarks", "Points"), judge];
+      return [
+        name,
+        gender("Sex"),
+        country,
+        discipline("Disc"),
+        ap,
+        ot,
+        ...lane,
+        { id: "rp", header: "RP" },
+        { id: "result", header: "RESULT" },
+        { id: "remarks", header: "Remarks" },
+        { id: "points", header: "Points" },
+        judge,
+      ];
     // As on the ECAC safety schedule: the start's safety diver goes in its own zone's column.
     case "SAFETY": {
       const unused = unusedZones(rows, crew);

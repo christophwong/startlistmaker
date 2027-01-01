@@ -1,4 +1,5 @@
 import * as z from "zod/mini";
+import { msg, UserError } from "~/i18n/message";
 import { DEPTH_DISCIPLINES, POOL_DISCIPLINES } from "~/lib/disciplines";
 import { emptyCrew, MAX_NAME } from "~/lib/export/crew";
 import {
@@ -17,7 +18,7 @@ import { downloadText } from "~/lib/export/files";
 import { fileBase, MAX_HEADER } from "~/lib/export/table";
 import { FIELD_KEYS, type FieldKey } from "~/lib/import/columns";
 import { MAX_ROWS } from "~/lib/import/file";
-import { MAX_RESULT_CELL, MAX_RESULT_COLUMNS, MAX_RESULT_WARNINGS } from "~/lib/import/results";
+import { MAX_RESULT_CELL, MAX_RESULT_COLUMNS, MAX_RESULT_WARNINGS, RESULT_WARNINGS, type Results } from "~/lib/import/results";
 import { THEME_KEY } from "~/theme";
 import { formDays, importKey, initialState, newDay, upgradeOneDaySave, type AppState } from "./store";
 
@@ -34,8 +35,11 @@ const STATE_KEY = "startlistmaker.state.v1";
 const LOGOS_KEY = "startlistmaker.logos.v1";
 const REMEMBER_KEY = "startlistmaker.remember";
 export const PROJECT_APP = "startlistmaker";
-/** 2: two-day forms keep both days (older versions can't open these). */
-export const PROJECT_VERSION = 2;
+/**
+ * Raised when older versions can't open the file any more. 2: two-day forms
+ * keep both days. 3: a results file's warnings are saved as keys and values.
+ */
+export const PROJECT_VERSION = 3;
 
 const str = (max = 500) => z.string().check(z.maxLength(max));
 const int = (min: number, max: number) => z.int().check(z.minimum(min), z.maximum(max));
@@ -123,9 +127,22 @@ const results = z.nullable(
     type: z.enum(["POOL", "DEPTH"]),
     columns: list(z.object({ id: z.string().check(z.regex(/^[A-Za-z0-9]{1,20}$/)), header: str(200) }), MAX_RESULT_COLUMNS),
     rows: list(list(str(MAX_RESULT_CELL), MAX_RESULT_COLUMNS), MAX_ROWS),
-    warnings: list(str(MAX_RESULT_CELL), MAX_RESULT_WARNINGS),
+    warnings: list(
+      z.object({
+        key: z.enum(RESULT_WARNINGS),
+        values: z.record(z.string().check(z.regex(/^[a-z]{1,20}$/)), str(MAX_RESULT_CELL)).check(z.refine((r) => Object.keys(r).length <= 10)),
+      }),
+      MAX_RESULT_WARNINGS,
+    ),
   }),
 );
+
+/** Results saved when their warnings were plain English sentences keep them as they are. */
+function upgradeResults(raw: Results | null | undefined): Results | null {
+  if (!raw || !Array.isArray(raw.warnings)) return raw ?? null;
+  const warnings = (raw.warnings as unknown[]).map((w) => (typeof w === "string" ? msg("results.warn.saved", { text: w }) : w));
+  return { ...raw, warnings: warnings as Results["warnings"] };
+}
 
 const fieldKey = z.enum(FIELD_KEYS as [FieldKey, ...FieldKey[]]);
 
@@ -221,13 +238,14 @@ export function parseState(value: unknown): AppState | null {
     settings: { ...initialState.settings, ...v.settings },
     print: { ...initialState.print, ...v.print },
     logos: Array.isArray(v.logos) ? v.logos.map(upgradeLogo) : (v.logos ?? initialState.logos),
+    results: upgradeResults(v.results),
     // Saved before judge and safety names, results, or later settings (country format, first lanes).
     otherDay: v.otherDay
       ? {
           ...v.otherDay,
           settings: { ...initialState.settings, ...v.otherDay.settings },
           crew: v.otherDay.crew ?? emptyCrew(),
-          results: v.otherDay.results ?? null,
+          results: upgradeResults(v.otherDay.results),
         }
       : null,
   };
@@ -358,22 +376,20 @@ export function downloadProject(state: AppState) {
   downloadText(`${fileBase(name)}.startlist.json`, toProjectJson(state), "application/json");
 }
 
-export class ProjectError extends Error {}
+export class ProjectError extends UserError {}
 
 export function fromProjectJson(text: string): AppState {
   let data: unknown;
   try {
     data = JSON.parse(text);
   } catch {
-    throw new ProjectError("This isn't a Start List Maker project file (not JSON).");
+    throw new ProjectError(msg("project.notJson"));
   }
   const d = data as { app?: unknown; version?: unknown; state?: unknown };
-  if (d?.app !== PROJECT_APP) throw new ProjectError("This isn't a Start List Maker project file.");
-  if (typeof d.version !== "number" || d.version > PROJECT_VERSION) {
-    throw new ProjectError("This project was saved by a newer version. Reload the page and try again.");
-  }
+  if (d?.app !== PROJECT_APP) throw new ProjectError(msg("project.notProject"));
+  if (typeof d.version !== "number" || d.version > PROJECT_VERSION) throw new ProjectError(msg("project.newer"));
   const state = parseState(d.state);
-  if (!state) throw new ProjectError("The project file is damaged or incomplete.");
+  if (!state) throw new ProjectError(msg("project.damaged"));
   const hasList = state.entries.length || state.otherDay?.entries.length;
   const step = hasList || state.source ? "list" : state.registrations.length ? "data" : state.results ? "final" : "start";
   return { ...state, step };

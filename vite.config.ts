@@ -67,5 +67,7 @@ export default defineConfig({
     // The polyfill fetches module scripts; modern browsers don't need it.
     modulePreload: { polyfill: false },
     sourcemap: false,
+    // The cap is 270 KB gzipped for the main chunk (CLAUDE.md), about this much before compression.
+    chunkSizeWarningLimit: 850,
   },
 });

@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import { describe, expect, it } from "vitest";
+import { t } from "~/i18n";
 import { draftsToStarts } from "./demo";
 import { autoMap } from "./import/columns";
 import { detectCompetitionType, detectMaxStarts } from "./import/detect";
@@ -137,17 +138,23 @@ describe("entry edits", () => {
 });
 
 describe("readSpreadsheet", () => {
+  /** What the app says about the file. */
+  const problem = async (file: File) => {
+    const e: unknown = await readSpreadsheet(file).catch((x: unknown) => x);
+    return e instanceof SpreadsheetError ? t(e.msg) : e;
+  };
+
   it("reads CSV and rejects broken or unsupported files", async () => {
     const csv = new File(["Name,Gender\nAna Lima,F\n"], "regs.csv", { type: "text/csv" });
     expect((await readSpreadsheet(csv)).rows).toEqual([["Ana Lima", "F"]]);
     const xlsx = new File(["x"], "regs.xlsx");
-    await expect(readSpreadsheet(xlsx)).rejects.toThrow(/valid \.xlsx/);
-    await expect(readSpreadsheet(new File(["x"], "regs.xls"))).rejects.toThrow(SpreadsheetError);
-    await expect(readSpreadsheet(new File(["x"], "regs.pdf"))).rejects.toThrow(/isn't a CSV or Excel file/);
+    expect(await problem(xlsx)).toMatch(/valid \.xlsx/);
+    expect(await problem(new File(["x"], "regs.xls"))).toMatch(/Old \.xls files/);
+    expect(await problem(new File(["x"], "regs.pdf"))).toMatch(/isn't a CSV or Excel file/);
   });
 
   it("rejects a binary file renamed .csv", async () => {
     const binary = new File([new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0x00, 0x00, 0x08])], "photo.csv", { type: "text/csv" });
-    await expect(readSpreadsheet(binary)).rejects.toThrow(/isn't a CSV or Excel file/);
+    expect(await problem(binary)).toMatch(/isn't a CSV or Excel file/);
   });
 });

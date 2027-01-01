@@ -4,10 +4,11 @@ import { ArrowIcon, SortIcon } from "~/components/icons";
 import { MissingColumnsCard } from "~/components/missing-columns";
 import { Modal } from "~/components/modal";
 import { NotOnList } from "~/components/not-on-list";
-import { IssueBanner, laneLabel, showLaneColumn, SORT_COLUMNS, StartListRows, type StartListActions } from "~/components/start-list/rows";
+import { IssueBanner, laneKind, showLaneColumn, SORT_COLUMNS, StartListRows, type StartListActions } from "~/components/start-list/rows";
 import { ORDER_KEYS, ScheduleCard } from "~/components/start-list/settings";
 import { Alert, Button } from "~/components/ui";
 import { useMediaQuery } from "~/components/use-media-query";
+import { rich, t } from "~/i18n";
 import { insertBreakAfter, moveEntry, moveEntryTo, removeBreak, updateBreak, type ColumnKey, type Entry } from "~/lib/startlist";
 import { formatClock } from "~/lib/time";
 import { breakSchema, fieldErrors, type FieldErrors } from "~/lib/validation";
@@ -67,12 +68,10 @@ export function ListStep({ state, dispatch, onColumns }: { state: AppState; disp
     dispatch({ type: "generate", settings: next });
   };
 
-  const count =
-    listed.length === starts.length ? `${listed.length} start${listed.length === 1 ? "" : "s"}` : `${listed.length} of ${starts.length} starts on the list`;
   const summary = [
-    count,
-    disciplines > 0 && `${disciplines} discipline${disciplines === 1 ? "" : "s"}`,
-    listed.length > 0 && `OT ${[...new Set([listed[0], listed[listed.length - 1]].map((r) => fmt(r.ot)))].join("–")}`,
+    listed.length === starts.length ? t("count.starts", { n: starts.length }) : t("list.someStarts", { listed: listed.length, n: starts.length }),
+    disciplines > 0 && t("count.disciplines", { n: disciplines }),
+    listed.length > 0 && `${t("term.ot")} ${[...new Set([listed[0], listed[listed.length - 1]].map((r) => fmt(r.ot)))].join("–")}`,
   ].filter(Boolean);
 
   const side = (
@@ -91,7 +90,7 @@ export function ListStep({ state, dispatch, onColumns }: { state: AppState; disp
 
   const settingsButton = (
     <Button variant="secondary" onClick={() => setSettingsOpen(true)} aria-haspopup="dialog">
-      Settings
+      {t("list.settings")}
     </Button>
   );
 
@@ -101,11 +100,11 @@ export function ListStep({ state, dispatch, onColumns }: { state: AppState; disp
   return (
     <div>
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
-        <section aria-label="Starts" className="min-w-0 space-y-4">
+        <section aria-label={t("list.starts")} className="min-w-0 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="flex items-center gap-2 text-lg font-bold tracking-tight">
-                Start list {state.twoDay && <DayBadge day={state.day} />}
+                {t("list.title")} {state.twoDay && <DayBadge day={state.day} />}
               </h2>
               {!missing && <p className="text-sm text-muted tabular-nums">{summary.join(" · ")}</p>}
             </div>
@@ -116,14 +115,14 @@ export function ListStep({ state, dispatch, onColumns }: { state: AppState; disp
                   <Button
                     variant={state.manualOrder ? "primary" : "secondary"}
                     onClick={() => resort()}
-                    title="Sort the whole list again by the Schedule settings"
+                    title={t("list.resortHint")}
                   >
-                    <SortIcon /> Re-sort list
+                    <SortIcon /> {t("list.resort")}
                   </Button>
                 )}
                 {wide && (
                   <Button variant="secondary" onClick={() => dispatch({ type: "step", step: "final" })}>
-                    Print & export <ArrowIcon />
+                    {t("tabs.print")} <ArrowIcon />
                   </Button>
                 )}
               </div>
@@ -135,21 +134,21 @@ export function ListStep({ state, dispatch, onColumns }: { state: AppState; disp
           {!missing && !wide && (
             <div className="flex gap-2">
               <label className="flex min-h-11 flex-1 items-center gap-1.5 rounded-lg bg-surface px-2.5 text-sm text-muted ring-1 ring-line-strong">
-                Sort
+                {t("list.sort")}
                 <select
                   value={sorted.column ?? ""}
                   onChange={(e) => e.target.value && sortBy(e.target.value as ColumnKey, "ASC")}
                   className="min-w-0 flex-1 bg-transparent font-semibold text-ink"
                 >
-                  <option value="">By the settings</option>
+                  <option value="">{t("list.sortBySettings")}</option>
                   {SORT_COLUMNS.map((c) => (
                     <option key={c.key} value={c.key}>
-                      {c.label}
+                      {t(c.label)}
                     </option>
                   ))}
                 </select>
               </label>
-              <Button variant="secondary" onClick={() => resort()} aria-label="Re-sort list" title="Re-sort list by the settings" className="px-3">
+              <Button variant="secondary" onClick={() => resort()} aria-label={t("list.resort")} title={t("list.resortHintPhone")} className="px-3">
                 <SortIcon className="size-5" />
               </Button>
               {settingsButton}
@@ -158,13 +157,13 @@ export function ListStep({ state, dispatch, onColumns }: { state: AppState; disp
 
           {state.demo && (
             <Alert className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-              This is a demo with made-up athletes.
+              {t("list.demo")}
               <button
                 type="button"
                 className="font-semibold text-accent underline-offset-2 hover:underline"
                 onClick={() => dispatch({ type: "step", step: "start" })}
               >
-                Use your own file
+                {t("list.ownFile")}
               </button>
             </Alert>
           )}
@@ -176,10 +175,8 @@ export function ListStep({ state, dispatch, onColumns }: { state: AppState; disp
 
           {unbuilt && starts.length > 0 && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-surface p-4 ring-1 ring-line">
-              <p>
-                {starts.length} start{starts.length === 1 ? " is" : "s are"} ready.
-              </p>
-              <Button onClick={() => resort()}>Build the start list</Button>
+              <p>{t("list.ready", { n: starts.length })}</p>
+              <Button onClick={() => resort()}>{t("list.build")}</Button>
             </div>
           )}
 
@@ -190,7 +187,7 @@ export function ListStep({ state, dispatch, onColumns }: { state: AppState; disp
               issues={issues}
               timeFormat={settings.timeFormat}
               showLane={showLaneColumn(settings)}
-              laneLabel={laneLabel(settings)}
+              laneKind={laneKind(settings)}
               sort={{ ...sorted, onSort: (c) => sortBy(c) }}
               breakErrors={breakErrors}
               apEdited={apEdited}
@@ -202,38 +199,36 @@ export function ListStep({ state, dispatch, onColumns }: { state: AppState; disp
               unbuilt &&
               starts.length === 0 && (
                 <p className="text-sm text-muted">
-                  No starts yet. Add athletes on{" "}
-                  <button type="button" className="font-semibold text-accent underline" onClick={() => dispatch({ type: "step", step: "data" })}>
-                    Athletes
-                  </button>
-                  .
+                  {rich("list.empty", {
+                    link: (text) => (
+                      <button type="button" className="font-semibold text-accent underline" onClick={() => dispatch({ type: "step", step: "data" })}>
+                        {text}
+                      </button>
+                    ),
+                  })}
                 </p>
               )
             ) : (
-              <p className="text-[13px] text-muted">
-                {wide
-                  ? "Drag a row to move it. Click an AP to change it, or ⋯ to add a break."
-                  : "Tap the arrows on a start to move it or add a break."}
-              </p>
+              <p className="text-[13px] text-muted">{t(wide ? "list.hint" : "list.hintPhone")}</p>
             ))}
         </section>
 
         {roomy && !missing && (
-          <aside aria-label="List settings" className="space-y-4">
+          <aside aria-label={t("list.settingsLabel")} className="space-y-4">
             {side}
           </aside>
         )}
       </div>
 
       {!roomy && (
-        <Modal open={settingsOpen} onClose={() => setSettingsOpen(false)} title="Settings" className="w-[min(26rem,calc(100vw-2rem))]">
+        <Modal open={settingsOpen} onClose={() => setSettingsOpen(false)} title={t("list.settings")} className="w-[min(26rem,calc(100vw-2rem))]">
           <div className="space-y-4">{side}</div>
         </Modal>
       )}
       {!wide && !missing && (
         <div className="no-print sticky bottom-0 z-30 -mx-4 mt-6 border-t border-line bg-surface px-4 pt-3 sm:-mx-6 sm:px-6 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <Button className="min-h-12 w-full" onClick={() => dispatch({ type: "step", step: "final" })}>
-            Print & export <ArrowIcon />
+            {t("tabs.print")} <ArrowIcon />
           </Button>
         </div>
       )}

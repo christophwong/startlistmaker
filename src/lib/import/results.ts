@@ -1,3 +1,4 @@
+import { msg, type Msg } from "~/i18n/message";
 import { isTimedDiscipline, normalizeDiscipline, type CompetitionType } from "../disciplines";
 import { formatDuration, parseDuration } from "../time";
 import { isResultsHeader, resultField, type ResultField } from "./columns";
@@ -19,8 +20,21 @@ export interface Results {
   columns: { id: string; header: string }[];
   /** Cells as printed. */
   rows: string[][];
-  warnings: string[];
+  /** Saved with the results, as key and values (see RESULT_WARNINGS). */
+  warnings: Msg[];
 }
+
+/**
+ * The warnings a saved session or project file can hold. `results.warn.saved`
+ * is the text itself, from files saved when warnings were kept in English.
+ */
+export const RESULT_WARNINGS = [
+  "results.warn.noName",
+  "results.warn.unreadable",
+  "results.warn.noRp",
+  "results.warn.noRpCard",
+  "results.warn.saved",
+] as const;
 
 /** As many as the saved state allows. */
 export const MAX_RESULT_COLUMNS = 40;
@@ -129,7 +143,7 @@ function readColumns(table: SheetTable): Column[] {
   return out.slice(0, MAX_RESULT_COLUMNS - 1);
 }
 
-/** What a results file lacks, as the user would name it; empty when it can be read. */
+/** What a results file lacks, as its header is looked for (so never translated); empty when it can be read. */
 function missing(columns: Column[]): string[] {
   const has = (f: ResultField) => columns.some((c) => c.field === f);
   return [!has("name") && "Diver Name", !has("discipline") && "Discipline", !has("rp") && "RP"].filter((m) => m !== false);
@@ -139,19 +153,20 @@ function toResults(filename: string, table: SheetTable, columns: Column[]): Resu
   const col = (f: ResultField) => columns.find((c) => c.field === f)!;
   const [name, discipline, rp] = [col("name"), col("discipline"), col("rp")];
   const cardCol = columns.find((c) => c.field === "card");
-  const warnings: string[] = [];
+  const warnings: Msg[] = [];
 
   const rows = table.rows.filter((r) => {
     const cells = r.filter(Boolean);
     // The download's BREAK bars: their times mean nothing in results.
     if (!cells.length || (cells.length === 1 && /^BREAK\b/.test(cells[0]))) return false;
     if (name.get(r)) return true;
-    warnings.push(`A row without a name was left out (${cells.slice(0, 4).join(", ").slice(0, 100)}).`);
+    warnings.push(msg("results.warn.noName", { cells: cells.slice(0, 4).join(", ").slice(0, 100) }));
     return false;
   });
   const type = detectType(rows.map(discipline.get));
   const code = (r: string[]) => normalizeDiscipline(discipline.get(r), type) ?? discipline.get(r);
   const timed = (r: string[]) => isTimedDiscipline(code(r));
+  const about = (r: string[]) => ({ name: name.get(r).slice(0, 200), discipline: code(r).slice(0, 40) });
   const asMinutes = new Map(
     columns.map((c) => [c.id, typedAsMinutes(rows.filter((r) => c.field === "time" || timed(r)).map(c.get))]),
   );
@@ -161,7 +176,7 @@ function toResults(filename: string, table: SheetTable, columns: Column[]): Resu
     if (!raw || NO_PERFORMANCE.test(raw)) return raw.toUpperCase();
     const value = timed(r) ? time(raw, asMinutes.get(c.id)!) : meters(raw);
     if (value === null) {
-      warnings.push(`${name.get(r)}, ${code(r)}: ${c.header} "${raw.slice(0, 40)}" isn't ${timed(r) ? "a time (m:ss)" : "in meters"}. It's printed as typed.`);
+      warnings.push(msg("results.warn.unreadable", { ...about(r), column: c.header, raw: raw.slice(0, 40), unit: timed(r) ? "time" : "meters" }));
       return raw;
     }
     // "68 m" under RP and a plain number under AP, as on the ECAC results sheet.
@@ -194,7 +209,8 @@ function toResults(filename: string, table: SheetTable, columns: Column[]): Resu
   };
 
   const cells = rows.map((r) => {
-    if (!rp.get(r)) warnings.push(`${name.get(r)}, ${code(r)}: RP is missing${cardCol?.get(r) ? ` (card: ${card(cardCol.get(r))})` : ""}.`);
+    const shown = card(cardCol?.get(r) ?? "").slice(0, 40);
+    if (!rp.get(r)) warnings.push(shown ? msg("results.warn.noRpCard", { ...about(r), card: shown }) : msg("results.warn.noRp", about(r)));
     return columns.map((c) => cell(c, r).slice(0, MAX_RESULT_CELL));
   });
   return {
@@ -202,7 +218,7 @@ function toResults(filename: string, table: SheetTable, columns: Column[]): Resu
     type,
     columns: columns.map(({ id, header }) => ({ id, header })),
     rows: cells,
-    warnings: warnings.slice(0, MAX_RESULT_WARNINGS).map((w) => w.slice(0, MAX_RESULT_CELL)),
+    warnings: warnings.slice(0, MAX_RESULT_WARNINGS),
   };
 }
 
@@ -223,19 +239,18 @@ export function findResults(filename: string, table: SheetTable | Workbook): Res
 
 /** Reads a file the user says is results; explains what's wrong when it isn't. */
 export async function readResults(file: File): Promise<Results> {
-  if (!/\.(csv|tsv|xlsx|xls)$/i.test(file.name)) throw new SpreadsheetError("This isn't a CSV or Excel file.");
+  if (!/\.(csv|tsv|xlsx|xls)$/i.test(file.name)) throw new SpreadsheetError(msg("file.notSpreadsheet"));
   const table = await readSpreadsheet(file);
   const results = findResults(file.name, table);
   if (results) return results;
   const tables = tablesOf(table);
   // Empty columns are dropped: an RP header without an RP column is a blank form.
   if (tables.some((t) => isResultsHeader(t.headers) && missing(readColumns(t)).includes("RP"))) {
-    throw new SpreadsheetError("The RP column is empty. Fill in the results, save the file, then upload it again.");
+    throw new SpreadsheetError(msg("results.error.rpEmpty"));
   }
   const lacks = tables.map((t) => missing(readColumns(t))).sort((a, b) => a.length - b.length)[0];
-  throw new SpreadsheetError(
-    `No results found: there's no column named ${lacks.map((m) => `“${m}”`).join(" or ")}. Rename the column in the file's header row, then upload it again.`,
-  );
+  const [a, b = "", c = ""] = lacks;
+  throw new SpreadsheetError(msg("results.error.noColumn", { n: lacks.length, a, b, c }));
 }
 
 /** Each result's athlete and discipline, to compare with a start list. */

@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { rich, t } from "~/i18n";
+import { msg, type Msg } from "~/i18n/message";
 import { SpreadsheetError } from "~/lib/import/file";
 import { readResults } from "~/lib/import/results";
 import { resultsOnly, type Action, type AppState } from "~/state/store";
@@ -12,7 +14,7 @@ export const RESULTS_ACCEPT = ".csv,.tsv,.xlsx,text/csv";
  * completed file, replace it, or go back to the blank form.
  */
 export function ResultsUpload({ state, dispatch }: { state: AppState; dispatch(a: Action): void }) {
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Msg | null>(null);
   const { results } = state;
   const alone = resultsOnly(state);
 
@@ -23,22 +25,20 @@ export function ResultsUpload({ state, dispatch }: { state: AppState; dispatch(a
       setError(null);
       dispatch({ type: "results", results });
     } catch (e) {
-      setError(e instanceof SpreadsheetError ? e.message : "This isn't a CSV or Excel file.");
+      setError(e instanceof SpreadsheetError ? e.msg : msg("file.notSpreadsheet"));
     }
   };
 
   return (
     <div className={cx("space-y-3", !alone && "mt-3 border-t border-line-soft pt-3")}>
       <p className="text-sm">
-        {results ? (
-          <>
-            {results.rows.length} result{results.rows.length === 1 ? "" : "s"} from{" "}
-            <span className="font-medium break-words">{results.filename}</span>. To correct more than remarks, edit the file and
-            replace it. That also replaces remarks typed here.
-          </>
-        ) : (
-          "Competition over? Download this sheet as CSV or Excel, fill it in, then upload it here."
-        )}
+        {results
+          ? rich("results.from", {
+              n: results.rows.length,
+              name: results.filename,
+              file: (text) => <span className="font-medium break-words">{text}</span>,
+            })
+          : t("results.invite")}
       </p>
       {results && <RemarksEditor results={results} dispatch={dispatch} />}
       <label
@@ -47,7 +47,7 @@ export function ResultsUpload({ state, dispatch }: { state: AppState; dispatch(a
           "w-full cursor-pointer has-focus-visible:outline-2 has-focus-visible:outline-accent",
         )}
       >
-        {results ? "Replace the results file" : "Upload filled-in results"}
+        {t(results ? "results.replace" : "results.upload")}
         <input
           type="file"
           accept={RESULTS_ACCEPT}
@@ -58,10 +58,10 @@ export function ResultsUpload({ state, dispatch }: { state: AppState; dispatch(a
           }}
         />
       </label>
-      {error && <Alert tone="error">{error}</Alert>}
+      {error && <Alert tone="error">{t(error)}</Alert>}
       {results && !alone && (
         <Button variant="ghost" className="w-full" onClick={() => dispatch({ type: "clearResults" })}>
-          Back to the blank form
+          {t("results.clear")}
         </Button>
       )}
     </div>
@@ -69,20 +69,16 @@ export function ResultsUpload({ state, dispatch }: { state: AppState; dispatch(a
 }
 
 /** Above the preview: what in the results file is worth a look before printing. */
-export function ResultsWarnings({ warnings, unrelated }: { warnings: string[]; unrelated: boolean }) {
+export function ResultsWarnings({ warnings, unrelated }: { warnings: Msg[]; unrelated: boolean }) {
   return (
     <>
-      {unrelated && (
-        <Alert tone="warning">
-          None of these results match the start list. Check the event name, date and location above.
-        </Alert>
-      )}
+      {unrelated && <Alert tone="warning">{t("results.unrelated")}</Alert>}
       {warnings.length > 0 && (
         <Alert tone="warning">
-          {warnings.length} thing{warnings.length === 1 ? "" : "s"} to check in the results file.
+          {t("results.toCheck", { n: warnings.length })}
           <ul className="mt-1 list-disc pl-5">
             {warnings.map((w, i) => (
-              <li key={i}>{w}</li>
+              <li key={i}>{t(w)}</li>
             ))}
           </ul>
         </Alert>

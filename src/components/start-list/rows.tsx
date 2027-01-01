@@ -3,6 +3,8 @@ import { DisciplineChip } from "~/components/discipline-chip";
 import { ArrowIcon, ChevronIcon, ClockIcon, GripIcon, MoreIcon, MoveIcon, TrashIcon, WarningIcon } from "~/components/icons";
 import { Popover } from "~/components/popover";
 import { cx } from "~/components/ui";
+import { t } from "~/i18n";
+import type { MessageKey, Msg } from "~/i18n/message";
 import { formatPerformance } from "~/lib/disciplines";
 import type { ColumnKey, EngineStartWithAthlete, Issue, ScheduledRow, StartListSettings } from "~/lib/startlist";
 import { formatClock, formatDuration, toTimeInput, type TimeFormat } from "~/lib/time";
@@ -45,7 +47,7 @@ function ApCell({ start, moved, onEdit }: { start: EngineStartWithAthlete; moved
       <input
         defaultValue={plain}
         autoFocus
-        aria-label={`AP for ${fullName(start)}`}
+        aria-label={t("list.apFor", { name: fullName(start) })}
         className="h-8 w-16 rounded-md border-0 bg-field px-1.5 text-right text-sm ring-2 ring-accent"
         onBlur={(e) => commit(e.target.value)}
         onKeyDown={(e) => {
@@ -60,13 +62,13 @@ function ApCell({ start, moved, onEdit }: { start: EngineStartWithAthlete; moved
       <button
         type="button"
         onClick={() => setEditing(true)}
-        title="Click to change the AP"
-        aria-label={`AP ${shown} for ${fullName(start)}, change`}
+        title={t("list.apHint")}
+        aria-label={t("list.apChange", { ap: shown, name: fullName(start) })}
         className="-mr-1.5 min-h-8 cursor-text rounded-md px-1.5 font-semibold whitespace-nowrap hover:bg-surface hover:ring-1 hover:ring-line-strong"
       >
         {shown}
       </button>
-      {moved && <span className="text-[11px] leading-none font-normal text-warn-fg">Re-sort to move</span>}
+      {moved && <span className="text-[11px] leading-none font-normal text-warn-fg">{t("list.apMoved")}</span>}
     </span>
   );
 }
@@ -86,17 +88,18 @@ interface Shared {
 export const showLaneColumn = (s: Pick<StartListSettings, "type" | "lanes" | "staLanes" | "firstLane" | "staFirstLane">) =>
   s.lanes > 1 || s.firstLane > 1 || (s.type === "POOL" && (s.staLanes > 1 || s.staFirstLane > 1));
 
-/** Pool static uses zones, dynamic uses lanes; depth has lines / zones. */
-export const laneLabel = (s: Pick<StartListSettings, "type">) => (s.type === "POOL" ? "Lane" : "Zone");
+/** For the `lane.*` messages: pools have lanes, depth has lines / zones. The sheets have their own (lib/export). */
+export type LaneKind = "lane" | "zone";
+export const laneKind = (s: Pick<StartListSettings, "type">): LaneKind => (s.type === "POOL" ? "lane" : "zone");
 
-export const SORT_COLUMNS: { key: ColumnKey; label: string }[] = [
-  { key: "name", label: "Name" },
-  { key: "gender", label: "Gender" },
-  { key: "country", label: "Country" },
-  { key: "discipline", label: "Discipline" },
-  { key: "ap", label: "AP" },
-  { key: "diveTime", label: "Dive time" },
-  { key: "startNumber", label: "Start #" },
+export const SORT_COLUMNS: { key: ColumnKey; label: MessageKey }[] = [
+  { key: "name", label: "list.column.name" },
+  { key: "gender", label: "list.column.gender" },
+  { key: "country", label: "list.column.country" },
+  { key: "discipline", label: "list.column.discipline" },
+  { key: "ap", label: "list.column.ap" },
+  { key: "diveTime", label: "list.column.diveTime" },
+  { key: "startNumber", label: "list.column.startNumber" },
 ];
 
 const fullName = (s: EngineStartWithAthlete) => `${s.firstName} ${s.lastName}`;
@@ -110,7 +113,8 @@ export function showStart(startId: string) {
   el?.focus({ preventScroll: true });
 }
 
-function SortHeader({ column, label, sort, className }: { column: ColumnKey; label: string; sort?: SortState; className?: string }) {
+function SortHeader({ column, sort, className }: { column: Exclude<ColumnKey, "startNumber">; sort?: SortState; className?: string }) {
+  const label = t(`list.head.${column}`);
   if (!sort) return <th className={cx("px-1.5 py-2.5", className)}>{label}</th>;
   const active = sort.column === column;
   return (
@@ -119,7 +123,7 @@ function SortHeader({ column, label, sort, className }: { column: ColumnKey; lab
         type="button"
         onClick={() => sort.onSort(column)}
         className={cx("inline-flex items-center gap-0.5 uppercase hover:text-ink", active && "text-ink")}
-        title={`Sort by ${label.toLowerCase()} (within each section between breaks)`}
+        title={t("list.sortBy", { column })}
       >
         {label}
         <ChevronIcon dir={active && sort.dir === "DESC" ? "down" : "up"} className={cx("size-3", !active && "opacity-30")} />
@@ -152,8 +156,8 @@ function PositionInput({
         type="button"
         onClick={() => onEditing(true)}
         className={cx("min-w-7 rounded px-1 text-left text-muted tabular-nums hover:bg-sunken hover:text-ink", className)}
-        title="Move to position…"
-        aria-label={`Position ${n}, move to…`}
+        title={t("list.moveToPosition")}
+        aria-label={t("list.position", { n })}
       >
         {prefix}
         {n}
@@ -172,7 +176,7 @@ function PositionInput({
       max={count}
       defaultValue={n}
       autoFocus
-      aria-label="Move to position"
+      aria-label={t("list.moveToPositionLabel")}
       className="h-8 w-14 rounded-md border-0 bg-field px-1 text-sm ring-1 ring-accent"
       onBlur={(e) => commit(e.target.value)}
       onKeyDown={(e) => {
@@ -200,7 +204,7 @@ function RemoveStartItem({ startId, busy, actions, close }: Shared & { startId: 
     <>
       <hr className="my-1 border-line-soft" />
       <MenuItem danger disabled={busy} onClick={() => (close(), actions.removeStart(startId))}>
-        <TrashIcon /> Remove this start
+        <TrashIcon /> {t("list.removeStart")}
       </MenuItem>
     </>
   );
@@ -232,11 +236,15 @@ function BreakBar({
 }) {
   const [editing, setEditing] = useState(false);
   const fmt = (t: number) => formatClock(t, timeFormat);
-  const minutes = row.naturalOt === null ? row.breakMin : row.nextOt - row.naturalOt;
   const meta =
     row.naturalOt === null
-      ? `resumes ${fmt(row.nextOt)}`
-      : `${minutes} min · ${fmt(row.naturalOt)}–${fmt(row.nextOt)}${row.resumeAt !== null ? " (fixed)" : ""}`;
+      ? t("break.resumes", { time: fmt(row.nextOt) })
+      : t("break.span", {
+          minutes: row.nextOt - row.naturalOt,
+          from: fmt(row.naturalOt),
+          to: fmt(row.nextOt),
+          fixed: row.resumeAt !== null ? "yes" : "no",
+        });
   const error = errors?.breakMin ?? errors?.resumeAt;
   const open = editing || !!error;
   const submit = (e: FormEvent<HTMLFormElement>) => {
@@ -252,31 +260,31 @@ function BreakBar({
     <div className="rounded-lg bg-break-bg px-3 py-2 text-break-fg tabular-nums">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="inline-flex">
-          <button type="button" aria-label="Move break up" disabled={first || busy} onClick={() => actions.move(row.entryId, "up")} className={cx(iconButton, breakIcon)}>
+          <button type="button" aria-label={t("break.moveUp")} disabled={first || busy} onClick={() => actions.move(row.entryId, "up")} className={cx(iconButton, breakIcon)}>
             <ChevronIcon dir="up" />
           </button>
-          <button type="button" aria-label="Move break down" disabled={last || busy} onClick={() => actions.move(row.entryId, "down")} className={cx(iconButton, breakIcon)}>
+          <button type="button" aria-label={t("break.moveDown")} disabled={last || busy} onClick={() => actions.move(row.entryId, "down")} className={cx(iconButton, breakIcon)}>
             <ChevronIcon dir="down" />
           </button>
         </span>
         <ClockIcon />
-        <span className="font-bold tracking-widest">BREAK</span>
+        <span className="font-bold tracking-widest">{t("break.title")}</span>
         <span className="text-sm text-break-fg/75">{meta}</span>
         {/* Sticky, so Edit and Remove stay in view when the table scrolls sideways. */}
         <span className="sticky right-3 ml-auto flex gap-2 rounded-md bg-break-bg pl-2">
           {!open && (
             <button type="button" disabled={busy} onClick={() => setEditing(true)} className={barButton}>
-              Edit
+              {t("break.edit")}
             </button>
           )}
           <button
             type="button"
             disabled={busy}
             onClick={() => actions.removeBreak(row.entryId)}
-            aria-label="Remove break"
+            aria-label={t("break.removeLabel")}
             className={cx(barButton, "text-break-err ring-break-err/40 hover:bg-break-err/15")}
           >
-            Remove
+            {t("break.remove")}
           </button>
         </span>
       </div>
@@ -291,27 +299,27 @@ function BreakBar({
               defaultValue={row.breakMin ?? ""}
               autoFocus
               className="h-9 w-16 rounded-md border-0 bg-break-fg/10 px-2 text-break-fg ring-1 ring-break-fg/30"
-              aria-label="Break length in minutes"
+              aria-label={t("break.minutesLabel")}
             />
-            min
+            {t("break.minutes")}
           </label>
           <label className="flex items-center gap-1">
-            or resume at
+            {t("break.resumeAt")}
             <input
               name="resumeAt"
               type="time"
               defaultValue={toTimeInput(row.resumeAt)}
               className="h-9 rounded-md border-0 bg-break-fg/10 px-2 text-break-fg ring-1 ring-break-fg/30"
-              aria-label="Resume at (fixed OT)"
+              aria-label={t("break.resumeAtLabel")}
             />
           </label>
           <button type="submit" disabled={busy} className={cx(barButton, "bg-break-fg/15")}>
-            Save
+            {t("break.save")}
           </button>
           <button type="button" onClick={() => setEditing(false)} className={barButton}>
-            Cancel
+            {t("common.cancel")}
           </button>
-          {error && <span className="text-break-err">{error}</span>}
+          {error && <span className="text-break-err">{t(error)}</span>}
         </form>
       )}
     </div>
@@ -328,16 +336,14 @@ export function IssueBanner({ issues, extra }: { issues: Issue[]; extra?: (issue
     <div role={error ? "alert" : "status"} className={cx("flex gap-3 rounded-xl p-3 text-sm ring-1", tone)}>
       <WarningIcon className="mt-0.5 size-[18px]" />
       <div className="min-w-0 space-y-1">
-        <p className="font-semibold">
-          {issues.length === 1 ? "1 thing to check." : `${issues.length} things to check.`}
-        </p>
+        <p className="font-semibold">{t("issue.count", { n: issues.length })}</p>
         <ul className="space-y-1">
           {issues.map((i, n) => (
             <li key={n}>
-              {i.message}{" "}
+              {t(i.msg)}{" "}
               {i.code !== "UNSCHEDULED" && i.startIds[0] && (
                 <button type="button" onClick={() => showStart(i.startIds[0])} className="font-semibold underline underline-offset-2">
-                  Show
+                  {t("issue.show")}
                 </button>
               )}
               {extra?.(i)}
@@ -355,7 +361,7 @@ export function StartListRows({
   issues,
   timeFormat: tf,
   showLane,
-  laneLabel: laneName = "Lane",
+  laneKind: kind,
   sort,
   breakErrors = {},
   apEdited,
@@ -370,16 +376,16 @@ export function StartListRows({
   issues: Issue[];
   timeFormat: TimeFormat;
   showLane: boolean;
-  laneLabel?: string;
+  laneKind: LaneKind;
   sort?: SortState;
   /** Validation errors per break entry id. */
   breakErrors?: Record<string, FieldErrors>;
 }) {
   const fmt = (t: number) => formatClock(t, tf);
-  const flagged = new Map<string, string[]>();
+  const flagged = new Map<string, Msg[]>();
   for (const i of issues) {
     if (i.severity === "info") continue;
-    for (const id of i.startIds) flagged.set(id, [...(flagged.get(id) ?? []), i.message]);
+    for (const id of i.startIds) flagged.set(id, [...(flagged.get(id) ?? []), i.msg]);
   }
   const shared = { actions, busy };
   const startIds = rows.filter((r) => r.kind === "START").map((r) => r.entryId);
@@ -437,16 +443,17 @@ export function StartListRows({
   const warnDot = (r: StartRow) => {
     const messages = flagged.get(r.start.id);
     if (!messages) return null;
+    const text = messages.map((m) => t(m)).join(" ");
     return (
-      <span title={messages.join(" ")} className="inline-block size-2 shrink-0 rounded-full bg-warn-fg">
-        <span className="sr-only">Check: {messages.join(" ")}</span>
+      <span title={text} className="inline-block size-2 shrink-0 rounded-full bg-warn-fg">
+        <span className="sr-only">{t("issue.check", { issues: text })}</span>
       </span>
     );
   };
   const breakBar = (r: BreakRow, i: number) => (
     <BreakBar row={r} timeFormat={tf} first={i === 0} last={i === rows.length - 1} errors={breakErrors[r.entryId]} {...shared} />
   );
-  const secondStart = (r: StartRow) => r.start.startNumber === 2 && <span className="ml-1 text-xs font-normal text-muted">(2nd)</span>;
+  const secondStart = (r: StartRow) => r.start.startNumber === 2 && <span className="ml-1 text-xs font-normal text-muted">{t("list.secondStart")}</span>;
 
   // Phone: a card per start.
   if (!wide) {
@@ -476,15 +483,15 @@ export function StartListRows({
                     {warnDot(r)}
                   </p>
                   <p className="text-[13px] text-muted">
-                    {[showLane && `${laneName[0]}${r.laneNo}`, r.start.gender, r.start.country].filter(Boolean).join(" · ")}
+                    {[showLane && t("lane.short", { kind, no: r.laneNo }),r.start.gender, r.start.country].filter(Boolean).join(" · ")}
                     {(showLane || r.start.gender || r.start.country) && " · "}
                     <DisciplineChip discipline={r.start.discipline} className="mr-1 py-0 text-[11px]" />
-                    AP <strong className="font-semibold text-ink">{formatPerformance(r.start.discipline, r.start.ap)}</strong>
+                    {t("term.ap")} <strong className="font-semibold text-ink">{formatPerformance(r.start.discipline, r.start.ap)}</strong>
                     {r.start.diveTimeSec !== null && ` · ${formatDuration(r.start.diveTimeSec)}`}
                   </p>
                 </div>
                 <Popover
-                  ariaLabel={`Move ${name}`}
+                  ariaLabel={t("list.move", { name })}
                   className={cx(iconButton, "size-11")}
                   panelClassName="w-56 p-1.5"
                   label={<MoveIcon className="size-5" />}
@@ -492,14 +499,14 @@ export function StartListRows({
                   {(close) => (
                     <>
                       <MenuItem disabled={i === 0 || busy} onClick={() => (close(), actions.move(r.entryId, "up"))}>
-                        <ArrowIcon dir="up" /> Move up
+                        <ArrowIcon dir="up" /> {t("list.moveUp")}
                       </MenuItem>
                       <MenuItem disabled={i === rows.length - 1 || busy} onClick={() => (close(), actions.move(r.entryId, "down"))}>
-                        <ArrowIcon dir="down" /> Move down
+                        <ArrowIcon dir="down" /> {t("list.moveDown")}
                       </MenuItem>
-                      <MenuItem onClick={() => (close(), setEditingId(r.entryId))}>Move to position…</MenuItem>
+                      <MenuItem onClick={() => (close(), setEditingId(r.entryId))}>{t("list.moveToPosition")}</MenuItem>
                       <MenuItem disabled={busy} onClick={() => (close(), actions.addBreak(r.entryId))}>
-                        Add break after
+                        {t("list.addBreak")}
                       </MenuItem>
                       <RemoveStartItem startId={r.start.id} busy={busy} actions={actions} close={close} />
                     </>
@@ -520,20 +527,20 @@ export function StartListRows({
         <thead className="border-b border-line text-xs font-semibold tracking-wide whitespace-nowrap text-muted uppercase">
           <tr>
             <th className="w-6 py-2.5 pl-3">
-              <span className="sr-only">Drag</span>
+              <span className="sr-only">{t("list.head.drag")}</span>
             </th>
             <th className="px-1.5 py-2.5">#</th>
-            <th className="px-1.5 py-2.5">OT</th>
-            <SortHeader column="name" label="Athlete" sort={sort} />
-            <SortHeader column="gender" label="G" sort={sort} />
-            <SortHeader column="country" label="Ctry" sort={sort} />
-            <SortHeader column="discipline" label="Disc." sort={sort} />
-            <SortHeader column="ap" label="AP" sort={sort} className="text-right" />
-            <SortHeader column="diveTime" label="Time" sort={sort} className="text-right" />
-            <th className="px-1.5 py-2.5 text-right">Check-in</th>
-            {showLane && <th className="px-1.5 py-2.5 text-center">{laneName}</th>}
+            <th className="px-1.5 py-2.5">{t("term.ot")}</th>
+            <SortHeader column="name" sort={sort} />
+            <SortHeader column="gender" sort={sort} />
+            <SortHeader column="country" sort={sort} />
+            <SortHeader column="discipline" sort={sort} />
+            <SortHeader column="ap" sort={sort} className="text-right" />
+            <SortHeader column="diveTime" sort={sort} className="text-right" />
+            <th className="px-1.5 py-2.5 text-right">{t("list.head.checkIn")}</th>
+            {showLane && <th className="px-1.5 py-2.5 text-center">{t("lane.name", { kind })}</th>}
             <th className={cx(pinnedActions, "bg-surface px-1.5 py-2.5")}>
-              <span className="sr-only">Actions</span>
+              <span className="sr-only">{t("list.head.actions")}</span>
             </th>
           </tr>
         </thead>
@@ -561,7 +568,7 @@ export function StartListRows({
                   dropTint(r),
                 )}
               >
-                <td className="py-1.5 pl-3 text-muted/60 select-none" title="Drag to move">
+                <td className="py-1.5 pl-3 text-muted/60 select-none" title={t("list.drag")}>
                   <GripIcon />
                 </td>
                 <td className="px-1.5 py-1.5 whitespace-nowrap">{positionInput(r, "text-[13px]")}</td>
@@ -588,7 +595,7 @@ export function StartListRows({
                   <span className="flex justify-end">
                     <button
                       type="button"
-                      aria-label="Move up"
+                      aria-label={t("list.moveUp")}
                       disabled={i === 0 || busy}
                       onClick={() => actions.move(r.entryId, "up")}
                       className={cx(iconButton, "size-8")}
@@ -597,7 +604,7 @@ export function StartListRows({
                     </button>
                     <button
                       type="button"
-                      aria-label="Move down"
+                      aria-label={t("list.moveDown")}
                       disabled={i === rows.length - 1 || busy}
                       onClick={() => actions.move(r.entryId, "down")}
                       className={cx(iconButton, "size-8")}
@@ -606,16 +613,16 @@ export function StartListRows({
                     </button>
                     <Popover
                       align="beside"
-                      ariaLabel={`More actions for ${fullName(r.start)}`}
+                      ariaLabel={t("list.more", { name: fullName(r.start) })}
                       className={cx(iconButton, "size-8")}
                       panelClassName="w-52 p-1.5"
                       label={<MoreIcon />}
                     >
                       {(close) => (
                         <>
-                          <MenuItem onClick={() => (close(), setEditingId(r.entryId))}>Move to position…</MenuItem>
+                          <MenuItem onClick={() => (close(), setEditingId(r.entryId))}>{t("list.moveToPosition")}</MenuItem>
                           <MenuItem disabled={busy} onClick={() => (close(), actions.addBreak(r.entryId))}>
-                            Add break after
+                            {t("list.addBreak")}
                           </MenuItem>
                           <RemoveStartItem startId={r.start.id} busy={busy} actions={actions} close={close} />
                         </>

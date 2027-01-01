@@ -2,6 +2,7 @@ import { Component, type ReactNode } from "react";
 import { APP_VERSION, contactUrl } from "~/app-info";
 import { LogoMark } from "~/components/shell";
 import { Button, ButtonLink } from "~/components/ui";
+import { rich, t } from "~/i18n";
 import { clearStorage, downloadProject, loadState } from "~/state/persist";
 
 /**
@@ -26,7 +27,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { error: E
 function CrashScreen({ error }: { error: Error }) {
   const saved = loadState();
   const startOver = () => {
-    if (!confirm("Clear all data and start over? Save the project first if you want to keep it.")) return;
+    if (!confirm(t("crash.startOverConfirm"))) return;
     clearStorage();
     location.reload();
   };
@@ -34,31 +35,31 @@ function CrashScreen({ error }: { error: Error }) {
     <div className="min-h-screen bg-page px-4 py-10 text-ink">
       <div role="alert" className="mx-auto max-w-lg space-y-4">
         <LogoMark />
-        <h1 className="text-2xl font-bold tracking-tight">Something went wrong</h1>
-        <p className="text-ink-2">
-          Reloading should bring your work back.
-          {saved && " To be safe, save it as a project first."}
-        </p>
+        <h1 className="text-2xl font-bold tracking-tight">{t("crash.title")}</h1>
+        <p className="text-ink-2">{t(saved ? "crash.reloadSave" : "crash.reload")}</p>
         <div className="flex flex-wrap gap-2">
-          {saved && <Button onClick={() => downloadProject(saved)}>Save project</Button>}
+          {saved && <Button onClick={() => downloadProject(saved)}>{t("common.saveProject")}</Button>}
           <Button variant="secondary" onClick={() => location.reload()}>
-            Reload
+            {t("crash.reloadButton")}
           </Button>
+          {/* The report is read by us, so it stays in English. */}
           <ButtonLink variant="secondary" href={contactUrl("Start List Maker: something went wrong", `Error: ${error.message}`)}>
-            Report this problem
+            {t("crash.report")}
           </ButtonLink>
         </div>
         <p className="text-sm text-ink-2">
-          If it happens again after reloading,{" "}
-          <button type="button" className="font-medium text-err-fg underline" onClick={startOver}>
-            clear all data and start over
-          </button>
-          .
+          {rich("crash.startOver", {
+            clear: (text) => (
+              <button type="button" className="font-medium text-err-fg underline" onClick={startOver}>
+                {text}
+              </button>
+            ),
+          })}
         </p>
         <details className="text-xs text-muted">
-          <summary>Details</summary>
+          <summary>{t("crash.details")}</summary>
           <p className="mt-1 break-words">{error.message}</p>
-          <p>Version {APP_VERSION}</p>
+          <p>{t("common.version", { version: APP_VERSION })}</p>
         </details>
       </div>
     </div>

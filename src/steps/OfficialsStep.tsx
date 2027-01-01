@@ -2,8 +2,10 @@ import { useState, type MouseEvent, type ReactNode } from "react";
 import { DayBadge } from "~/components/day-tabs";
 import { DisciplineChip } from "~/components/discipline-chip";
 import { ArrowIcon, TrashIcon } from "~/components/icons";
-import { laneLabel, type EditorRow } from "~/components/start-list/rows";
+import { laneKind, type EditorRow } from "~/components/start-list/rows";
 import { Alert, Button, cx } from "~/components/ui";
+import { t } from "~/i18n";
+import { msg, type MessageKey, type Msg } from "~/i18n/message";
 import { formatPerformance, type Discipline } from "~/lib/disciplines";
 import {
   crewAt,
@@ -32,11 +34,11 @@ import type { Action, AppState } from "~/state/store";
 
 type StartRow = Extract<EditorRow, { kind: "START" }>;
 
-const FIELDS: { key: CrewField; label: string; hint: string }[] = [
-  { key: "judge", label: "Judge", hint: "per zone" },
-  { key: "safety", label: "Safety", hint: "per zone" },
-  { key: "deck", label: "Deck", hint: "per OT" },
-  { key: "warmUp", label: "Warm up", hint: "per OT" },
+const FIELDS: { key: CrewField; label: MessageKey; hint: MessageKey }[] = [
+  { key: "judge", label: "crew.field.judge", hint: "crew.perZone" },
+  { key: "safety", label: "crew.field.safety", hint: "crew.perZone" },
+  { key: "deck", label: "crew.field.deck", hint: "crew.perOt" },
+  { key: "warmUp", label: "crew.field.warmUp", hint: "crew.perOt" },
 ];
 const NAMES_LIST = "crew-names";
 const noNames: CrewNames = { judge: "", safety: "", deck: "", warmUp: "" };
@@ -93,7 +95,8 @@ function Chip({ pressed, onClick, children }: { pressed: boolean; onClick(): voi
 export function OfficialsStep({ state, dispatch }: { state: AppState; dispatch(a: Action): void }) {
   const { rows } = useStartList(state);
   const { settings, crew } = state;
-  const zone = laneLabel(settings);
+  const kind = laneKind(settings);
+  const lane = (no: number) => t("lane.number", { kind, no });
   const shape = shapeOf(rows);
   const fmt = (t: number) => formatClock(t, settings.timeFormat);
 
@@ -113,10 +116,10 @@ export function OfficialsStep({ state, dispatch }: { state: AppState; dispatch(a
   const [anchor, setAnchor] = useState<string | null>(null);
   const [filters, setFilters] = useState<Filters>(noFilters);
   const [draft, setDraft] = useState<CrewNames>(noNames);
-  const [undo, setUndo] = useState<{ crew: Crew; message: string } | null>(null);
+  const [undo, setUndo] = useState<{ crew: Crew; done: Msg } | null>(null);
 
-  const edit = (fn: (c: Crew, newId: string) => Crew, message?: string) => {
-    setUndo(message ? { crew, message } : null);
+  const edit = (fn: (c: Crew, newId: string) => Crew, done?: Msg) => {
+    setUndo(done ? { crew, done } : null);
     dispatch({ type: "crew", edit: fn });
   };
   const saveCell = (slot: Slot, field: CrewField, value: string) => edit((c) => setCrew(c, [slot], { [field]: value }, shape));
@@ -125,7 +128,6 @@ export function OfficialsStep({ state, dispatch }: { state: AppState; dispatch(a
 
   const chosen = starts.filter((r) => selected.has(r.entryId));
   const filled = Object.fromEntries(Object.entries(draft).filter(([, v]) => v.trim())) as Partial<CrewNames>;
-  const plural = (n: number) => `${n} start${n === 1 ? "" : "s"}`;
 
   // Chips replace the selection with the starts that match every kind of chip pressed.
   const select = (next: Filters) => {
@@ -154,14 +156,15 @@ export function OfficialsStep({ state, dispatch }: { state: AppState; dispatch(a
   };
 
   const apply = () => {
-    edit((c) => setCrew(c, chosen, filled, shape), `Names set on ${plural(chosen.length)}.`);
+    edit((c) => setCrew(c, chosen, filled, shape), msg("crew.applied", { n: chosen.length }));
     setDraft(noNames);
   };
-  const clear = () => edit((c) => setCrew(c, chosen, noNames, shape), `Names cleared on ${plural(chosen.length)}.`);
+  const clear = () => edit((c) => setCrew(c, chosen, noNames, shape), msg("crew.cleared", { n: chosen.length }));
   const firstGroup = chosen[0]?.group;
   const addSection = (beforeGroup: number) =>
     edit((c, id) => ({
       ...c,
+      // Printed on the safety sheet, so in English.
       sections: [...c.sections, { id, beforeGroup, label: "WARM UP", note: "" }].sort((a, b) => a.beforeGroup - b.beforeGroup),
     }));
   const preview = (sheet: SheetKind) => {
@@ -171,11 +174,11 @@ export function OfficialsStep({ state, dispatch }: { state: AppState; dispatch(a
 
   const sectionRow = (s: CrewSection, r: StartRow, phone?: boolean) => (
     <div className={cx("flex flex-wrap items-center gap-2 bg-sunken px-3 py-2", phone && "rounded-lg")}>
-      <span className="text-xs font-bold tracking-wider text-muted uppercase">Warm-up row · {fmt(r.wt)}</span>
+      <span className="text-xs font-bold tracking-wider text-muted uppercase">{t("crew.warmUpRow", { wt: fmt(r.wt) })}</span>
       <input
         key={`l${s.label}`}
         defaultValue={s.label}
-        aria-label={`Warm-up row label before ${fmt(r.ot)}`}
+        aria-label={t("crew.warmUpLabel", { ot: fmt(r.ot) })}
         maxLength={80}
         className="min-h-9 min-w-40 flex-1 rounded-md bg-field px-2 text-sm font-semibold uppercase ring-1 ring-line-strong ring-inset"
         onBlur={(e) => e.target.value !== s.label && saveSection(s.id, { label: e.target.value.slice(0, 80) })}
@@ -183,8 +186,8 @@ export function OfficialsStep({ state, dispatch }: { state: AppState; dispatch(a
       <input
         key={`n${s.note}`}
         defaultValue={s.note}
-        placeholder="Note (names, lanes)"
-        aria-label={`Warm-up row note before ${fmt(r.ot)}`}
+        placeholder={t("crew.warmUpNotePlaceholder")}
+        aria-label={t("crew.warmUpNote", { ot: fmt(r.ot) })}
         maxLength={80}
         list={NAMES_LIST}
         className="min-h-9 min-w-40 flex-[2] rounded-md bg-field px-2 text-sm ring-1 ring-line-strong ring-inset"
@@ -193,7 +196,7 @@ export function OfficialsStep({ state, dispatch }: { state: AppState; dispatch(a
       <Button
         variant="ghost"
         size="sm"
-        aria-label={`Remove the warm-up row before ${fmt(r.ot)}`}
+        aria-label={t("crew.warmUpRemove", { ot: fmt(r.ot) })}
         onClick={() => edit((c) => ({ ...c, sections: c.sections.filter((x) => x.id !== s.id) }))}
       >
         <TrashIcon />
@@ -216,28 +219,22 @@ export function OfficialsStep({ state, dispatch }: { state: AppState; dispatch(a
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0 flex-1 basis-80">
           <h2 className="flex items-center gap-2 text-2xl font-bold tracking-tight sm:text-[28px]">
-            Judge & safety names {state.twoDay && <DayBadge day={state.day} />}
+            {t("crew.title")} {state.twoDay && <DayBadge day={state.day} />}
           </h2>
-          <p className="mt-1 max-w-2xl text-muted">
-            Select starts, then set their names. Names stay with the time and {zone.toLowerCase()}, not the diver.
-          </p>
+          <p className="mt-1 max-w-2xl text-muted">{t("crew.hint", { kind })}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" onClick={() => dispatch({ type: "step", step: "final" })}>
-            <ArrowIcon dir="left" /> Back to print & export
+            <ArrowIcon dir="left" /> {t("crew.back")}
           </Button>
           <Button variant="secondary" onClick={() => preview("JUDGES")}>
-            Judge sheet
+            {t("crew.judgeSheet")}
           </Button>
-          <Button onClick={() => preview("SAFETY")}>Safety sheet</Button>
+          <Button onClick={() => preview("SAFETY")}>{t("crew.safetySheet")}</Button>
         </div>
       </div>
 
-      {crewOutOfDate(crew, rows) && (
-        <Alert tone="warning">
-          The start list has changed since names were set. Check them below.
-        </Alert>
-      )}
+      {crewOutOfDate(crew, rows) && <Alert tone="warning">{t("crew.changed")}</Alert>}
 
       <datalist id={NAMES_LIST}>
         {crewNames(crew).map((n) => (
@@ -245,13 +242,13 @@ export function OfficialsStep({ state, dispatch }: { state: AppState; dispatch(a
         ))}
       </datalist>
 
-      <section aria-label="Select starts" className="space-y-2 rounded-xl bg-surface p-4 ring-1 ring-line">
-        <p className="text-sm font-medium">Select</p>
+      <section aria-label={t("crew.selectLabel")} className="space-y-2 rounded-xl bg-surface p-4 ring-1 ring-line">
+        <p className="text-sm font-medium">{t("crew.select")}</p>
         <div className="flex flex-wrap items-center gap-2">
           {parts > 1 &&
             Array.from({ length: parts }, (_, i) => (
               <Chip key={i} pressed={filters.parts.has(i)} onClick={() => select({ ...filters, parts: toggled(filters.parts, i) })}>
-                {i === 0 ? "Before break" : parts === 2 ? "After break" : `After break ${i}`}
+                {i === 0 ? t("crew.beforeBreak") : parts === 2 ? t("crew.afterBreak") : t("crew.afterBreakN", { n: i })}
               </Chip>
             ))}
           {disciplines.map((d) => (
@@ -261,19 +258,19 @@ export function OfficialsStep({ state, dispatch }: { state: AppState; dispatch(a
           ))}
           {lanesInUse(rows).map((l) => (
             <Chip key={l} pressed={filters.zones.has(l)} onClick={() => select({ ...filters, zones: toggled(filters.zones, l) })}>
-              {zone} {l}
+              {lane(l)}
             </Chip>
           ))}
           <span className="mx-1 h-6 w-px bg-line" />
           <Button variant="ghost" size="sm" onClick={() => (setFilters(noFilters()), setSelected(new Set(starts.map((r) => r.entryId))))}>
-            All
+            {t("crew.all")}
           </Button>
           <Button variant="ghost" size="sm" disabled={!selected.size} onClick={() => select(noFilters())}>
-            None
+            {t("crew.none")}
           </Button>
         </div>
         <p className="text-xs text-muted">
-          Chips combine. Shift-click a checkbox to select a range.
+          {t("crew.selectHint")}
           {crew.sections.length === 0 && " "}
           {crew.sections.length === 0 && (
             <button
@@ -286,7 +283,7 @@ export function OfficialsStep({ state, dispatch }: { state: AppState; dispatch(a
                 })
               }
             >
-              Add warm-up rows for the safety sheet
+              {t("crew.addWarmUps")}
             </button>
           )}
         </p>
@@ -298,16 +295,16 @@ export function OfficialsStep({ state, dispatch }: { state: AppState; dispatch(a
           <thead>
             <tr className="bg-sunken text-left text-xs font-medium text-ink-2 [&_th]:px-2 [&_th]:py-2 [&_th]:whitespace-nowrap">
               <th className="w-10">
-                <span className="sr-only">Selected</span>
+                <span className="sr-only">{t("crew.head.selected")}</span>
               </th>
-              <th>OT</th>
-              <th>{zone}</th>
-              <th>Diver</th>
-              <th>Disc.</th>
-              <th className="text-right">AP</th>
+              <th>{t("term.ot")}</th>
+              <th>{t("lane.name", { kind })}</th>
+              <th>{t("crew.head.diver")}</th>
+              <th>{t("crew.head.discipline")}</th>
+              <th className="text-right">{t("term.ap")}</th>
               {FIELDS.map((f) => (
-                <th key={f.key} title={f.hint} className="border-l border-line">
-                  {f.label}
+                <th key={f.key} title={t(f.hint)} className="border-l border-line">
+                  {t(f.label)}
                 </th>
               ))}
             </tr>
@@ -318,7 +315,9 @@ export function OfficialsStep({ state, dispatch }: { state: AppState; dispatch(a
                 return (
                   <tr key={r.entryId} className="bg-break-bg text-break-fg">
                     <td colSpan={10} className="px-3 py-1.5 text-center text-xs font-semibold tracking-widest">
-                      BREAK{r.breakMin ? ` · ${r.breakMin} min` : ""} · resumes {fmt(r.nextOt)}
+                      {r.breakMin
+                        ? t("break.lineMinutes", { minutes: r.breakMin, time: fmt(r.nextOt) })
+                        : t("break.line", { time: fmt(r.nextOt) })}
                     </td>
                   </tr>
                 );
@@ -342,7 +341,7 @@ export function OfficialsStep({ state, dispatch }: { state: AppState; dispatch(a
                       checked={on}
                       onChange={() => {}}
                       onClick={(e) => toggleRow(r.entryId, e)}
-                      aria-label={`Select ${who}, ${fmt(r.ot)} ${zone} ${r.laneNo}`}
+                      aria-label={t("crew.selectStart", { name: who, ot: fmt(r.ot), lane: lane(r.laneNo) })}
                       className="size-4 accent-accent"
                     />
                   </td>
@@ -355,7 +354,11 @@ export function OfficialsStep({ state, dispatch }: { state: AppState; dispatch(a
                   <td className={cx(grid, "px-2 text-right tabular-nums")}>{formatPerformance(r.start.discipline, r.start.ap)}</td>
                   {FIELDS.map((f) => (
                     <td key={f.key} className={cx(grid, "border-l p-0")}>
-                      <NameInput value={names[f.key]} label={`${f.label}, ${fmt(r.ot)} ${zone} ${r.laneNo}`} onSave={(v) => saveCell(r, f.key, v)} />
+                      <NameInput
+                        value={names[f.key]}
+                        label={t("crew.cell", { field: msg(f.label), ot: fmt(r.ot), lane: lane(r.laneNo) })}
+                        onSave={(v) => saveCell(r, f.key, v)}
+                      />
                     </td>
                   ))}
                 </tr>,
@@ -371,7 +374,7 @@ export function OfficialsStep({ state, dispatch }: { state: AppState; dispatch(a
           if (r.kind === "BREAK") {
             return (
               <li key={r.entryId} className="rounded-lg bg-break-bg px-3 py-2 text-center text-xs font-semibold tracking-widest text-break-fg">
-                BREAK · resumes {fmt(r.nextOt)}
+                {t("break.line", { time: fmt(r.nextOt) })}
               </li>
             );
           }
@@ -389,7 +392,7 @@ export function OfficialsStep({ state, dispatch }: { state: AppState; dispatch(a
                       {r.start.firstName} {r.start.lastName}
                     </span>
                     <span className="text-sm tabular-nums">
-                      {fmt(r.ot)} · {zone} {r.laneNo}
+                      {fmt(r.ot)} · {lane(r.laneNo)}
                     </span>
                   </span>
                   <span className="block text-sm text-muted">
@@ -397,8 +400,8 @@ export function OfficialsStep({ state, dispatch }: { state: AppState; dispatch(a
                   </span>
                   <span className="mt-1 block text-sm text-ink-2">
                     {FIELDS.filter((f) => names[f.key])
-                      .map((f) => `${f.label}: ${names[f.key]}`)
-                      .join(" · ") || "No names yet"}
+                      .map((f) => t("crew.namesOf", { field: msg(f.label), name: names[f.key] }))
+                      .join(" · ") || t("crew.noNames")}
                   </span>
                 </span>
               </label>
@@ -410,9 +413,9 @@ export function OfficialsStep({ state, dispatch }: { state: AppState; dispatch(a
       {/* The apply bar: only the fields with text are applied, so one apply can set Deck and Warm up together. */}
       <div className="no-print sticky bottom-0 z-30 -mx-4 border-t border-line bg-surface px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:-mx-6 sm:px-6">
         {/* On a phone the fields only show once something is selected, so the bar doesn't hide the list. */}
-        {!chosen.length && <p className="text-sm font-medium md:hidden">Select starts to set names</p>}
+        {!chosen.length && <p className="text-sm font-medium md:hidden">{t("crew.selectFirst")}</p>}
         <form
-          aria-label="Set names on the selected starts"
+          aria-label={t("crew.form")}
           className={cx("flex-wrap items-end gap-2", chosen.length ? "flex" : "hidden md:flex")}
           onSubmit={(e) => {
             e.preventDefault();
@@ -420,41 +423,41 @@ export function OfficialsStep({ state, dispatch }: { state: AppState; dispatch(a
           }}
         >
           <p className="w-full text-sm font-medium md:w-auto md:self-center">
-            {chosen.length ? `${plural(chosen.length)} selected` : "Select starts to set names"}
+            {chosen.length ? t("crew.selected", { n: chosen.length }) : t("crew.selectFirst")}
           </p>
           {FIELDS.map((f) => (
             <label key={f.key} className="min-w-[calc(50%-0.25rem)] flex-1 text-xs text-muted md:min-w-28">
-              {f.label}
+              {t(f.label)}
               <input
                 value={draft[f.key]}
                 onChange={(e) => setDraft({ ...draft, [f.key]: e.target.value })}
                 list={NAMES_LIST}
                 maxLength={80}
-                placeholder={f.hint}
+                placeholder={t(f.hint)}
                 className="mt-0.5 block min-h-10 w-full rounded-lg bg-field px-2 text-sm text-ink ring-1 ring-line-strong ring-inset placeholder:text-muted/70 focus:ring-2 focus:ring-accent"
               />
             </label>
           ))}
           <Button type="submit" className="flex-1 whitespace-nowrap md:flex-none" disabled={!chosen.length || !Object.keys(filled).length}>
-            Apply
+            {t("crew.apply")}
           </Button>
           <Button type="button" variant="secondary" className="flex-1 whitespace-nowrap md:flex-none" disabled={!chosen.length} onClick={clear}>
-            Clear names
+            {t("crew.clear")}
           </Button>
           <Button
             type="button"
             variant="ghost"
             className="flex-1 whitespace-nowrap md:flex-none"
             disabled={firstGroup === undefined || sectionAt.has(firstGroup)}
-            title="A labelled row on the safety sheet before the first selected OT"
+            title={t("crew.addWarmUpHint")}
             onClick={() => firstGroup !== undefined && addSection(firstGroup)}
           >
-            + Warm-up row
+            {t("crew.addWarmUp")}
           </Button>
         </form>
         {undo && (
           <p role="status" className="mt-2 flex items-center gap-2 text-sm">
-            {undo.message}
+            {t(undo.done)}
             <button
               type="button"
               className="font-medium text-accent underline"
@@ -463,7 +466,7 @@ export function OfficialsStep({ state, dispatch }: { state: AppState; dispatch(a
                 edit(() => before);
               }}
             >
-              Undo
+              {t("common.undo")}
             </button>
           </p>
         )}

@@ -1,32 +1,44 @@
+import { msg, type Msg } from "~/i18n/message";
+
 /**
  * Maps spreadsheet headers (e.g. a Google Forms export) to registration
  * fields by fuzzy matching. See docs/DESIGN.md §5 for the assumed form.
  */
 
-export const FIELDS = [
-  { key: "firstName", label: "First name" },
-  { key: "lastName", label: "Last name" },
-  { key: "fullName", label: "Full name (if no first/last)" },
-  { key: "gender", label: "Gender" },
-  { key: "country", label: "Country" },
-  { key: "email", label: "Email" },
-  { key: "emergencyName", label: "Emergency contact name" },
-  { key: "emergencyPhone", label: "Emergency contact phone" },
-  { key: "s1Discipline", label: "Start 1 – discipline" },
-  { key: "s1Ap", label: "Start 1 – AP" },
-  { key: "s1Pb", label: "Start 1 – PB" },
-  { key: "s1DiveTime", label: "Start 1 – dive time" },
-  { key: "s2Discipline", label: "Start 2 – discipline" },
-  { key: "s2Ap", label: "Start 2 – AP" },
-  { key: "s2Pb", label: "Start 2 – PB" },
-  { key: "s2DiveTime", label: "Start 2 – dive time" },
+const FIELDS = [
+  "firstName",
+  "lastName",
+  "fullName",
+  "gender",
+  "country",
+  "email",
+  "emergencyName",
+  "emergencyPhone",
+  "s1Discipline",
+  "s1Ap",
+  "s1Pb",
+  "s1DiveTime",
+  "s2Discipline",
+  "s2Ap",
+  "s2Pb",
+  "s2DiveTime",
 ] as const;
 
-export type FieldKey = (typeof FIELDS)[number]["key"];
+export type FieldKey = (typeof FIELDS)[number];
 /** Field → column index */
 export type Mapping = Partial<Record<FieldKey, number>>;
 
-export const FIELD_KEYS: FieldKey[] = FIELDS.map((f) => f.key);
+export const FIELD_KEYS: FieldKey[] = [...FIELDS];
+
+/** "Start 2", or "Day 2" when the form has one section per day. */
+export const slotName = (n: 1 | 2, byDay: boolean): Msg => msg(byDay ? "slot.day" : "slot.start", { n });
+
+/** A field's name in the Columns panel: "Country", "Start 2 – AP", "Day 2 – AP". */
+export function fieldName(key: FieldKey, byDay: boolean): Msg {
+  const start = /^s([12])(.+)$/.exec(key);
+  if (!start) return msg(`field.${key as PersonField}`);
+  return msg(`field.${start[2] as StartField}`, { where: slotName(start[1] === "2" ? 2 : 1, byDay) });
+}
 
 const norm = (h: string) =>
   h
@@ -169,14 +181,16 @@ export function autoMap(headers: string[]): Mapping {
 }
 
 /** Fields every row needs; when one has no column, every row fails. */
-export function missingRequired(mapping: Mapping): { key: FieldKey; label: string }[] {
+export function missingRequired(mapping: Mapping): RequiredField[] {
   const has = (k: FieldKey) => mapping[k] !== undefined;
-  const missing: FieldKey[] = [];
+  const missing: RequiredField[] = [];
   if (!has("fullName") && !has("firstName") && !has("lastName")) missing.push("fullName");
   if (!has("s1Discipline")) missing.push("s1Discipline");
   if (!has("s1Ap")) missing.push("s1Ap");
-  return FIELDS.filter((f) => missing.includes(f.key));
+  return missing;
 }
+
+export type RequiredField = "fullName" | "s1Discipline" | "s1Ap";
 
 const START_FIELDS = ["Discipline", "Ap", "Pb", "DiveTime"] as const;
 
@@ -185,12 +199,10 @@ export const hasStart2 = (mapping: Mapping) =>
   START_FIELDS.some((f) => mapping[`s2${f}`] !== undefined);
 
 /**
- * "Day 1" / "Day 2" when the form numbers its sections by day (one start
- * list per day), otherwise null and the starts are two starts on one day.
+ * True when the form numbers its sections by day (one start list per day),
+ * otherwise the starts are two starts on one day.
  */
-export function dayLabels(headers: string[]): [string, string] | null {
-  return headers.some((h) => /\bday\s*(1|2|one|two)\b/i.test(h)) ? ["Day 1", "Day 2"] : null;
-}
+export const numbersDays = (headers: string[]): boolean => headers.some((h) => /\bday\s*(1|2|one|two)\b/i.test(h));
 
 /** Keeps one start's columns as start 1, for importing one day of a two-day form. */
 export function selectStart(mapping: Mapping, n: 1 | 2): Mapping {

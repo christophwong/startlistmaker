@@ -1,9 +1,11 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { DayBadge } from "~/components/day-tabs";
 import { ArrowIcon } from "~/components/icons";
 import { Alert, cx, SideCard } from "~/components/ui";
-import { FIELDS, type FieldKey, type Mapping } from "~/lib/import/columns";
-import type { ParsedRow } from "~/lib/import/rows";
+import { rich, t } from "~/i18n";
+import { msg, msgId, type Msg } from "~/i18n/message";
+import { FIELD_KEYS, fieldName, slotName, type FieldKey, type Mapping } from "~/lib/import/columns";
+import { hasMsg, type ParsedRow } from "~/lib/import/rows";
 import type { Day } from "~/lib/registrations";
 
 /** How the file's columns are read, and what that gives, in the Columns panel. */
@@ -12,25 +14,10 @@ type RowStatus = "ready" | "error" | "skipped";
 
 const rowStatus = (p: ParsedRow): RowStatus => (p.draft ? "ready" : p.errors.length ? "error" : "skipped");
 
-/** "Start 2 – AP" → "Day 2 – AP" for forms with one section per day. */
-const relabel = (label: string, days: [string, string] | null) =>
-  days ? label.replace(/^Start ([12])/, (_, n: string) => days[Number(n) - 1]) : label;
-
-/** Start-2 fields are hidden when the file and competition have one start. */
-export const mappableFields = (maxStarts: number, days: [string, string] | null = null) =>
-  FIELDS.filter((f) => maxStarts > 1 || !f.key.startsWith("s2")).map((f) => ({
-    key: f.key,
-    label: relabel(f.label, days),
-  }));
-
 /** Banner for required fields with no column: every row would fail. */
-export function MissingColumns({ labels }: { labels: string[] }) {
+export function MissingColumns({ labels }: { labels: Msg[] }) {
   if (!labels.length) return null;
-  return (
-    <Alert tone="error">
-      Choose the columns for <strong>{labels.join(", ")}</strong> under “Use as”.
-    </Alert>
-  );
+  return <Alert tone="error">{rich("columns.missing", { fields: labels })}</Alert>;
 }
 
 /**
@@ -42,7 +29,7 @@ export function MappingTable({
   headers,
   rows,
   mapping,
-  fields,
+  byDay,
   required,
   showUnusedFirst,
   inferred,
@@ -53,7 +40,8 @@ export function MappingTable({
   mapping: Mapping;
   /** Fields whose column was found by its values (the header wasn't recognised). */
   inferred?: readonly FieldKey[];
-  fields: readonly { key: FieldKey; label: string }[];
+  /** The form has one section per day: "Day 2 – AP" instead of "Start 2 – AP". */
+  byDay: boolean;
   /** Fields every row needs (labelled "Required" under the select). */
   required: ReadonlySet<FieldKey>;
   /** Start with the unused columns showing. */
@@ -62,27 +50,24 @@ export function MappingTable({
   onChange(column: number, key: FieldKey | undefined): void;
 }) {
   const [showUnused, setShowUnused] = useState(showUnusedFirst);
-  const keyOf = (i: number) => fields.find((f) => mapping[f.key] === i)?.key;
+  const keyOf = (i: number) => FIELD_KEYS.find((k) => mapping[k] === i);
   const firstValue = (i: number) => String(rows.find((r) => String(r[i] ?? "").trim())?.[i] ?? "").trim();
-  const columns = headers.map((h, i) => ({ i, header: h.trim() || `Column ${i + 1}`, key: keyOf(i) }));
+  const columns = headers.map((h, i) => ({ i, header: h.trim() || t("common.columnN", { n: i + 1 }), key: keyOf(i) }));
   const unused = columns.filter((c) => !c.key).length;
   const shown = showUnused ? columns : columns.filter((c) => c.key);
   // Grouped like the form: who the athlete is, then each start or day.
   const groups = [
-    { label: "Athlete", fields: fields.filter((f) => !/^s[12]/.test(f.key)) },
-    ...([1, 2] as const).map((n) => {
-      const own = fields.filter((f) => f.key.startsWith(`s${n}`));
-      return { label: own[0]?.label.split(" – ")[0] ?? `Start ${n}`, fields: own };
-    }),
-  ].filter((g) => g.fields.length);
+    { label: msg("columns.athlete"), keys: FIELD_KEYS.filter((k) => !/^s[12]/.test(k)) },
+    ...([1, 2] as const).map((n) => ({ label: slotName(n, byDay), keys: FIELD_KEYS.filter((k) => k.startsWith(`s${n}`)) })),
+  ];
 
   return (
-    <section aria-label="Column mapping" className="rounded-xl bg-surface ring-1 ring-line">
+    <section aria-label={t("columns.mapping")} className="rounded-xl bg-surface ring-1 ring-line">
       <div className="hidden grid-cols-[minmax(0,1.3fr)_1rem_minmax(0,1fr)_minmax(0,1fr)] gap-3 border-b border-line px-4 py-2.5 text-xs font-semibold tracking-wide text-muted uppercase sm:grid">
-        <span>Column in your file</span>
+        <span>{t("columns.inFile")}</span>
         <span />
-        <span>Use as</span>
-        <span>First value</span>
+        <span>{t("columns.useAs")}</span>
+        <span>{t("columns.firstValue")}</span>
       </div>
       <ul>
         {shown.map((c) => (
@@ -98,7 +83,7 @@ export function MappingTable({
             </span>
             <ArrowIcon className="hidden text-muted/70 sm:block" />
             <label className="min-w-0">
-              <span className="sr-only">Use {c.header} as</span>
+              <span className="sr-only">{t("columns.useColumnAs", { column: c.header })}</span>
               <select
                 name={`col.${c.i}`}
                 value={c.key ?? ""}
@@ -108,12 +93,12 @@ export function MappingTable({
                   !c.key && "text-muted",
                 )}
               >
-                <option value="">Not used</option>
+                <option value="">{t("columns.notUsed")}</option>
                 {groups.map((g) => (
-                  <optgroup key={g.label} label={g.label}>
-                    {g.fields.map((f) => (
-                      <option key={f.key} value={f.key}>
-                        {f.label}
+                  <optgroup key={msgId(g.label)} label={t(g.label)}>
+                    {g.keys.map((k) => (
+                      <option key={k} value={k}>
+                        {t(fieldName(k, byDay))}
                       </option>
                     ))}
                   </optgroup>
@@ -121,10 +106,10 @@ export function MappingTable({
               </select>
               {c.key && inferred?.includes(c.key) ? (
                 <span className="mt-1 inline-block rounded-full bg-accent-soft px-2 py-px text-xs font-medium text-accent">
-                  Matched by its values
+                  {t("columns.matched")}
                 </span>
               ) : (
-                c.key && required.has(c.key) && <span className="mt-0.5 block text-xs text-muted">Required</span>
+                c.key && required.has(c.key) && <span className="mt-0.5 block text-xs text-muted">{t("columns.required")}</span>
               )}
             </label>
             <span className="hidden truncate text-sm text-ink-2 tabular-nums sm:block" title={firstValue(c.i)}>
@@ -135,9 +120,9 @@ export function MappingTable({
       </ul>
       {unused > 0 && (
         <p className="border-t border-line px-4 py-3 text-sm text-muted">
-          {plural(unused, "unused column")}{" "}
+          {t("columns.unused", { n: unused })}{" "}
           <button type="button" className="font-semibold text-accent hover:underline" onClick={() => setShowUnused(!showUnused)}>
-            {showUnused ? "Hide" : "Show"}
+            {t(showUnused ? "columns.hide" : "columns.show")}
           </button>
         </p>
       )}
@@ -145,31 +130,30 @@ export function MappingTable({
   );
 }
 
-/** Row errors grouped by message ("18 rows: Start 1: AP is missing."). */
-function errorGroups(rows: ParsedRow[]): { message: string; count: number }[] {
-  const counts = new Map<string, number>();
-  for (const r of rows) {
-    for (const e of r.errors) {
-      const message = e.replace(/"[^"]*"/g, "“…”");
-      counts.set(message, (counts.get(message) ?? 0) + 1);
-    }
+/** Row errors grouped by message ("18 rows: Start 1: AP is missing."), whatever each athlete typed. */
+function errorGroups(rows: ParsedRow[]): { id: string; error: Msg; count: number }[] {
+  const groups = new Map<string, { id: string; error: Msg; count: number }>();
+  for (const e of rows.flatMap((r) => r.errors)) {
+    const error = e.values?.raw === undefined ? e : msg(e.key, { ...e.values, raw: "…" });
+    const id = msgId(error);
+    groups.set(id, { id, error, count: (groups.get(id)?.count ?? 0) + 1 });
   }
-  return [...counts].map(([message, count]) => ({ message, count })).sort((a, b) => b.count - a.count);
+  return [...groups.values()].sort((a, b) => b.count - a.count);
 }
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const figures = (text: ReactNode) => <strong className="tabular-nums">{text}</strong>;
 
 /**
  * What the import gives: athletes ready (and starts, when they differ), rows
  * that need fixing and rows skipped. Then why rows fail, so a blocker isn't
  * mistaken for a warning, and warnings every athlete shares (`common`) once.
  */
-export function ResultCard({ rows, common, day }: { rows: ParsedRow[]; common: string[]; day?: Day }) {
+export function ResultCard({ rows, common, day }: { rows: ParsedRow[]; common: Msg[]; day?: Day }) {
   const ready = rows.filter((r) => r.draft);
   const fixing = rows.filter((r) => rowStatus(r) === "error").length;
   const skipped = rows.length - ready.length - fixing;
   const starts = ready.reduce((n, r) => n + r.draft!.starts.length, 0);
-  const warned = ready.filter((r) => r.warnings.some((w) => !common.includes(w))).length;
+  const warned = ready.filter((r) => r.warnings.some((w) => !hasMsg(common, w))).length;
   const groups = errorGroups(rows);
   const key = (dot: string, text: string) => (
     <span className="inline-flex items-center gap-1.5">
@@ -178,36 +162,32 @@ export function ResultCard({ rows, common, day }: { rows: ParsedRow[]; common: s
     </span>
   );
   return (
-    <SideCard title={day ? <>Result <DayBadge day={day} className="normal-case tracking-normal" /></> : "Result"}>
+    <SideCard title={day ? <>{t("columns.result")} <DayBadge day={day} className="normal-case tracking-normal" /></> : t("columns.result")}>
       <p className="flex items-baseline gap-2">
         <span className="text-[32px] leading-none font-bold tracking-tight tabular-nums">{ready.length}</span>
         <span className="text-sm text-ink-2">
-          athlete{ready.length === 1 ? "" : "s"} ready{starts !== ready.length && ` · ${plural(starts, "start")}`}
+          {starts === ready.length ? t("columns.ready", { n: ready.length }) : t("columns.readyStarts", { n: ready.length, starts })}
         </span>
       </p>
       {(fixing > 0 || skipped > 0) && (
         <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm tabular-nums">
-          {fixing > 0 && key("bg-err-fg", `${fixing} to fix`)}
-          {skipped > 0 && key("bg-muted", `${skipped} skipped`)}
+          {fixing > 0 && key("bg-err-fg", t("columns.toFix", { n: fixing }))}
+          {skipped > 0 && key("bg-muted", t("columns.skipped", { n: skipped }))}
         </p>
       )}
       {(groups.length > 0 || common.length > 0 || warned > 0) && (
         <div className="mt-3 space-y-1 border-t border-line-soft pt-3 text-sm">
           {groups.map((g) => (
-            <p key={g.message} className="text-err-fg">
-              <strong className="tabular-nums">{plural(g.count, "row")}</strong>: {g.message}
+            <p key={g.id} className="text-err-fg">
+              {rich("columns.rowsError", { n: g.count, error: g.error, b: figures })}
             </p>
           ))}
-          {common.map((w) => (
-            <p key={w} className="text-warn-fg">
-              All <strong className="tabular-nums">{ready.length}</strong> athletes: {w}
+          {common.map((warning) => (
+            <p key={msgId(warning)} className="text-warn-fg">
+              {rich("columns.allAthletes", { n: ready.length, warning, b: figures })}
             </p>
           ))}
-          {warned > 0 && (
-            <p className="text-warn-fg">
-              <strong className="tabular-nums">{plural(warned, "row")}</strong> with warnings, shown on Athletes.
-            </p>
-          )}
+          {warned > 0 && <p className="text-warn-fg">{rich("columns.rowsWarned", { n: warned, b: figures })}</p>}
         </div>
       )}
     </SideCard>

@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { t } from "~/i18n";
+import { msg, msgId, type Msg } from "~/i18n/message";
 import {
   defaultSheets,
   logosAt,
@@ -6,18 +8,15 @@ import {
   MAX_LOGOS_TOTAL,
   MAX_SCALE,
   MIN_SCALE,
-  PLACE_LABELS,
+  PLACES,
   type Logo,
   type LogoPlace,
 } from "~/lib/export/logos";
-import { SHEETS } from "~/lib/export/files";
 import type { SheetKind } from "~/lib/export/table";
 import { LOGO_ACCEPT, LogoError, readLogo } from "~/lib/import/image";
 import type { Action } from "~/state/store";
 import { ArrowIcon, TrashIcon } from "./icons";
 import { Alert, Button, buttonClass, cx } from "./ui";
-
-const PLACES = Object.keys(PLACE_LABELS) as LogoPlace[];
 
 const selectClass =
   "min-h-9 cursor-pointer rounded-md border-0 bg-field px-1.5 text-sm ring-1 ring-inset ring-line-strong focus:ring-2 focus:ring-accent";
@@ -40,11 +39,6 @@ function AddButton({ label, multiple, onFiles }: { label: string; multiple?: boo
   );
 }
 
-/** Removing a logo takes it off every sheet; unticking leaves it off just this one. */
-function removeMessage(logo: Logo, sheet: SheetKind): string {
-  return `Remove ${logo.name} from every sheet? To hide it on this one only, untick “On ${SHEETS[sheet].label.toLowerCase()} sheet” instead.`;
-}
-
 /**
  * Header logos (competition, AIDA) beside the title and sponsor logos after
  * the list, each ticked for the sheets it prints on (the one previewed is
@@ -63,23 +57,24 @@ export function LogosEditor({
   dispatch(a: Action): void;
 }) {
   const [busy, setBusy] = useState(false);
-  const [errors, setErrors] = useState<string[]>([]);
+  const [errors, setErrors] = useState<Msg[]>([]);
+  const onSheet = t("logos.onSheet", { sheet });
 
   const add = async (files: File[], place: (i: number) => LogoPlace) => {
     if (!files.length) return;
     setBusy(true);
-    const problems: string[] = [];
+    const problems: Msg[] = [];
     const added: Omit<Logo, "id">[] = [];
     let total = logos.reduce((sum, l) => sum + l.src.length, 0);
     for (const file of files) {
       if (logos.length + added.length >= MAX_LOGOS) {
-        problems.push(`Up to ${MAX_LOGOS} logos fit on a sheet; ${file.name} wasn't added.`);
+        problems.push(msg("logos.error.tooMany", { max: MAX_LOGOS, file: file.name }));
         continue;
       }
       try {
         const image = await readLogo(file);
         if (total + image.src.length > MAX_LOGOS_TOTAL) {
-          problems.push(`${file.name} wasn't added: the logos together are too large to keep. Use smaller images.`);
+          problems.push(msg("logos.error.total", { file: file.name }));
           continue;
         }
         total += image.src.length;
@@ -88,7 +83,7 @@ export function LogosEditor({
         const sheets = defaultSheets(at);
         added.push({ ...image, place: at, scale: 100, sheets: sheets.includes(sheet) ? sheets : [...sheets, sheet] });
       } catch (e) {
-        problems.push(e instanceof LogoError ? e.message : `${file.name} couldn't be read as an image.`);
+        problems.push(e instanceof LogoError ? e.msg : msg("logos.error.unreadable", { file: file.name }));
       }
     }
     if (added.length) dispatch({ type: "addLogos", logos: added });
@@ -102,21 +97,21 @@ export function LogosEditor({
 
   return (
     <div className="space-y-3">
-      <p className="text-xs text-muted">Remembered on this device for your next list.</p>
+      <p className="text-xs text-muted">{t("logos.remembered")}</p>
       <div className="flex flex-wrap items-center gap-2">
         {logos.length === 0 && saved.length > 0 && (
           <Button size="sm" onClick={() => dispatch({ type: "addLogos", logos: saved.map(({ id: _, ...l }) => l) })}>
-            Use your last {saved.length === 1 ? "logo" : `${saved.length} logos`}
+            {t("logos.useLast", { n: saved.length })}
           </Button>
         )}
-        <AddButton label="+ Header logo" multiple onFiles={(f) => void add(f, headerPlace)} />
-        <AddButton label="+ Sponsor logos" multiple onFiles={(f) => void add(f, () => "SPONSORS")} />
-        {busy && <span className="text-sm text-muted">Adding…</span>}
+        <AddButton label={t("logos.addHeader")} multiple onFiles={(f) => void add(f, headerPlace)} />
+        <AddButton label={t("logos.addSponsors")} multiple onFiles={(f) => void add(f, () => "SPONSORS")} />
+        {busy && <span className="text-sm text-muted">{t("logos.adding")}</span>}
       </div>
       {errors.length > 0 && (
         <Alert tone="error">
           {errors.map((e) => (
-            <p key={e}>{e}</p>
+            <p key={msgId(e)}>{t(e)}</p>
           ))}
         </Alert>
       )}
@@ -137,13 +132,13 @@ export function LogosEditor({
                   {l.name}
                 </span>
                 <span className="flex">
-                  <Button variant="ghost" size="sm" aria-label={`Move ${l.name} left`} disabled={i === 0} onClick={() => dispatch({ type: "moveLogo", id: l.id, by: -1 })}>
+                  <Button variant="ghost" size="sm" aria-label={t("logos.moveLeft", { logo: l.name })} disabled={i === 0} onClick={() => dispatch({ type: "moveLogo", id: l.id, by: -1 })}>
                     <ArrowIcon dir="left" />
                   </Button>
                   <Button
                     variant="ghost"
                     size="sm"
-                    aria-label={`Move ${l.name} right`}
+                    aria-label={t("logos.moveRight", { logo: l.name })}
                     disabled={i === same.length - 1}
                     onClick={() => dispatch({ type: "moveLogo", id: l.id, by: 1 })}
                   >
@@ -152,8 +147,11 @@ export function LogosEditor({
                   <Button
                     variant="ghost"
                     size="sm"
-                    aria-label={`Remove ${l.name}`}
-                    onClick={() => confirm(removeMessage(l, sheet)) && dispatch({ type: "removeLogo", id: l.id })}
+                    aria-label={t("logos.remove", { logo: l.name })}
+                    // Removing a logo takes it off every sheet; unticking leaves it off just this one.
+                    onClick={() =>
+                      confirm(t("logos.removeConfirm", { logo: l.name, option: onSheet })) && dispatch({ type: "removeLogo", id: l.id })
+                    }
                   >
                     <TrashIcon />
                   </Button>
@@ -164,7 +162,7 @@ export function LogosEditor({
                     <input
                       type="checkbox"
                       className="size-4 accent-accent"
-                      aria-label={`On ${SHEETS[sheet].label.toLowerCase()} sheet: ${l.name}`}
+                      aria-label={t("logos.onSheetOf", { option: onSheet, logo: l.name })}
                       checked={on}
                       onChange={(e) =>
                         dispatch({
@@ -174,25 +172,25 @@ export function LogosEditor({
                         })
                       }
                     />
-                    On {SHEETS[sheet].label.toLowerCase()} sheet
+                    {onSheet}
                   </label>
                   <select
-                    aria-label={`Place of ${l.name}`}
+                    aria-label={t("logos.placeOf", { logo: l.name })}
                     className={selectClass}
                     value={l.place}
                     onChange={(e) => dispatch({ type: "updateLogo", id: l.id, patch: { place: e.target.value as LogoPlace } })}
                   >
-                    {Object.entries(PLACE_LABELS).map(([v, label]) => (
-                      <option key={v} value={v}>
-                        {label}
+                    {PLACES.map((p) => (
+                      <option key={p} value={p}>
+                        {t(`logos.place.${p}`)}
                       </option>
                     ))}
                   </select>
                   <label className="flex min-h-9 items-center gap-2 text-sm">
-                    Size
+                    {t("logos.size")}
                     <input
                       type="range"
-                      aria-label={`Size of ${l.name}`}
+                      aria-label={t("logos.sizeOf", { logo: l.name })}
                       className="w-24 accent-accent"
                       min={MIN_SCALE}
                       max={MAX_SCALE}

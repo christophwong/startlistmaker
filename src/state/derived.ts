@@ -1,7 +1,7 @@
 import { useMemo } from "react";
-import { laneLabel, showLaneColumn, type EditorRow } from "~/components/start-list/rows";
+import { showLaneColumn, type EditorRow } from "~/components/start-list/rows";
 import { resultColumns, resultsTable } from "~/lib/export/results";
-import { exportTable, sheetColumns, type ExportOptions } from "~/lib/export/table";
+import { exportTable, laneLabel, sheetColumns, type ExportOptions } from "~/lib/export/table";
 import { schedule, validateStartList } from "~/lib/startlist";
 import { startsOf, type AppState } from "./store";
 
@@ -24,7 +24,7 @@ export function useStartList(state: AppState) {
       sheet: print.sheet,
       timeFormat: settings.timeFormat,
       showLane: showLaneColumn(settings),
-      laneLabel: laneLabel(settings),
+      laneLabel: laneLabel(settings.type),
       showWarmup: print.showWarmup,
       showCheckIn: print.showCheckIn,
       showStartNumber: print.showStartNumber,

@@ -6,6 +6,9 @@ import { safeCell, sectionText, type ExportTable, type SheetKind } from "./table
  * File downloads, all generated in the browser. The Excel writer is loaded
  * on first use so the page itself stays small. PDFs come from the browser's
  * Print / Save as PDF, which handles every script.
+ *
+ * What's on a sheet is English whatever the app's language, so its text is
+ * here and in table.ts, not in src/i18n.
  */
 
 export function downloadBlob(filename: string, blob: Blob) {
@@ -23,12 +26,12 @@ export function downloadBlob(filename: string, blob: Blob) {
 export const downloadText = (filename: string, text: string, type: string) =>
   downloadBlob(filename, new Blob([text], { type }));
 
-/** Name on screen, and the suffix on downloaded file names ("" keeps today's names). */
-export const SHEETS: Record<SheetKind, { label: string; suffix: string }> = {
-  ATHLETES: { label: "Athlete", suffix: "" },
-  JUDGES: { label: "Judge", suffix: "-judge" },
-  SAFETY: { label: "Safety", suffix: "-safety" },
-  RESULTS: { label: "Results", suffix: "-results" },
+/** The suffix on downloaded file names ("" keeps today's names). */
+export const SHEET_SUFFIX: Record<SheetKind, string> = {
+  ATHLETES: "",
+  JUDGES: "-judge",
+  SAFETY: "-safety",
+  RESULTS: "-results",
 };
 
 export interface SheetTitle {

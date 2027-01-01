@@ -1,4 +1,5 @@
 import { cx } from "~/components/ui";
+import { t } from "~/i18n";
 import { MAX_HEADER } from "~/lib/export/table";
 import type { PrintOptions } from "~/state/store";
 
@@ -50,14 +51,14 @@ export function SheetColumnsEditor({
   return (
     <fieldset>
       <legend className="mb-1 flex w-full items-center justify-between text-sm font-medium">
-        Columns
+        {t("print.columns")}
         {changed && (
           <button type="button" onClick={reset} className="text-xs font-semibold text-accent hover:underline">
-            Reset
+            {t("print.columnsReset")}
           </button>
         )}
       </legend>
-      <p className="mb-2 text-xs text-muted">Untick to hide a column. Type to rename it.</p>
+      <p className="mb-2 text-xs text-muted">{t("print.columnsHint")}</p>
       <ul className="space-y-1">
         {columns.map((c) => {
           const on = shown(c.id);
@@ -66,12 +67,12 @@ export function SheetColumnsEditor({
               <input
                 type="checkbox"
                 checked={on}
-                aria-label={`Show ${c.header}`}
+                aria-label={t("print.columnShow", { column: c.header })}
                 onChange={(e) => show(c.id, e.target.checked)}
                 className="size-4 shrink-0 accent-accent"
               />
               <input
-                aria-label={`Header for ${c.header}`}
+                aria-label={t("print.columnHeader", { column: c.header })}
                 value={chosen[c.id]?.label ?? ""}
                 placeholder={c.header}
                 maxLength={MAX_HEADER}

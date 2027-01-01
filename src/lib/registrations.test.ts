@@ -1,5 +1,7 @@
 import fs from "node:fs";
 import { describe, expect, it } from "vitest";
+import { t } from "~/i18n";
+import type { Msg } from "~/i18n/message";
 import { autoMap } from "./import/columns";
 import { parseCsv } from "./import/file";
 import { parseRows } from "./import/rows";
@@ -17,6 +19,9 @@ const row = (patch: Partial<RegRow> = {}, s1: Partial<RegRow["starts"][0]> = {})
   };
 };
 
+/** What a cell's message says in English. */
+const say = (m: Msg | undefined) => m && t(m);
+
 describe("checkRow", () => {
   it("turns a clean row into an engine start", () => {
     const c = checkRow(row(), "DEPTH", 1, 4);
@@ -28,10 +33,10 @@ describe("checkRow", () => {
   });
 
   it("blocks on name, discipline and AP; warns on the rest", () => {
-    expect(checkRow(row({ firstName: "", lastName: "" }), "DEPTH", 1).errors.name).toMatch(/Name/);
-    expect(checkRow(row({}, { discipline: "DYN" }), "DEPTH", 1).errors["s1.discipline"]).toMatch(/pool discipline/);
-    expect(checkRow(row({}, { discipline: "Bungee" }), "DEPTH", 1).errors["s1.discipline"]).toMatch(/unknown discipline/);
-    expect(checkRow(row({}, { ap: "" }), "DEPTH", 1).errors["s1.ap"]).toBe("Start 1: AP is missing.");
+    expect(say(checkRow(row({ firstName: "", lastName: "" }), "DEPTH", 1).errors.name)).toMatch(/Name/);
+    expect(say(checkRow(row({}, { discipline: "DYN" }), "DEPTH", 1).errors["s1.discipline"])).toMatch(/pool discipline/);
+    expect(say(checkRow(row({}, { discipline: "Bungee" }), "DEPTH", 1).errors["s1.discipline"])).toMatch(/unknown discipline/);
+    expect(say(checkRow(row({}, { ap: "" }), "DEPTH", 1).errors["s1.ap"])).toBe("Start 1: AP is missing.");
     expect(checkRow(row({}, { ap: "deep" }), "DEPTH", 1).starts).toEqual([]);
 
     const w = checkRow(row({ gender: "?" }, { pb: "far", diveTime: "" }), "DEPTH", 1);
@@ -46,7 +51,7 @@ describe("checkRow", () => {
     expect(known.starts[0].country).toBe("Canada");
 
     const unknown = checkRow(row({ country: "Tahiti " }), "DEPTH", 1);
-    expect(unknown.warnings.country).toMatch(/3-letter code/);
+    expect(say(unknown.warnings.country)).toMatch(/3-letter code/);
     expect(unknown.starts[0].country).toBe("Tahiti");
   });
 
@@ -57,7 +62,7 @@ describe("checkRow", () => {
 
   it("a cell with two disciplines blocks the start until one is picked", () => {
     const c = checkRow(row({}, { discipline: "DNF, DYN", ap: "80" }), "POOL", 1);
-    expect(c.errors["s1.discipline"]).toBe('Start 1: "DNF, DYN" is more than one discipline. Pick one.');
+    expect(say(c.errors["s1.discipline"])).toBe('Start 1: "DNF, DYN" is more than one discipline. Pick one.');
     expect(c.starts).toEqual([]);
   });
 
@@ -80,7 +85,7 @@ describe("checkRow", () => {
     const r = row({ firstName: "", lastName: "", gender: "" });
     const day2 = checkRow(r, "DEPTH", 2, 0, 2);
     expect(day2).toEqual({ notEntered: true, errors: {}, warnings: {}, starts: [] });
-    expect(checkRow(r, "DEPTH", 2, 0, 1).errors.name).toBe("Name is missing.");
+    expect(say(checkRow(r, "DEPTH", 2, 0, 1).errors.name)).toBe("Name is missing.");
   });
 
   it("excluded rows are left off", () => {
@@ -132,8 +137,8 @@ describe("checkRows", () => {
       row({ id: "d", rowNumber: 12, firstName: "Mia" }),
     ];
     const checks = checkRows(rows, "DEPTH", 1);
-    expect(checks.get("a")!.warnings.name).toMatch(/^Possible duplicate of row 9, an added athlete \(same name\)/);
-    expect(checks.get("c")!.warnings.name).toMatch(/^Possible duplicate of row 5, row 9 /);
+    expect(say(checks.get("a")!.warnings.name)).toMatch(/^Possible duplicate of row 9, an added athlete \(same name\)/);
+    expect(say(checks.get("c")!.warnings.name)).toMatch(/^Possible duplicate of row 5, row 9 /);
     expect(checks.get("d")!.warnings.name).toBeUndefined();
     // Still scheduled: it's only a warning
     expect(checks.get("a")!.starts).toHaveLength(1);
@@ -169,6 +174,6 @@ describe("rowsFromImport", () => {
     const [r] = rowsFromImport(parsed, table.rows, mapping, 1);
     expect(r).toMatchObject({ firstName: "Ana", lastName: "Lima", gender: "F" });
     expect(r.starts[0].discipline).toBe("CWT");
-    expect(checkRow(r, "DEPTH", 1).errors["s1.ap"]).toBe("Start 1: AP is missing.");
+    expect(say(checkRow(r, "DEPTH", 1).errors["s1.ap"])).toBe("Start 1: AP is missing.");
   });
 });

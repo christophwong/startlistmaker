@@ -1,3 +1,4 @@
+import { msg, UserError } from "~/i18n/message";
 import { LOGO_SRC, MAX_LOGO_PX, MAX_LOGO_SRC, type Logo } from "../export/logos";
 
 /**
@@ -13,15 +14,14 @@ const MAX_LOGO_FILE = 10 * 1024 * 1024;
 /** Smaller sizes to try when the image doesn't fit MAX_LOGO_SRC. */
 const SIDES = [MAX_LOGO_PX, 400, 250];
 
-export class LogoError extends Error {}
+export class LogoError extends UserError {}
 
 export type LogoImage = Pick<Logo, "name" | "src" | "width" | "height">;
 
 export async function readLogo(file: File): Promise<LogoImage> {
-  if (!LOGO_ACCEPT.split(",").includes(file.type)) {
-    throw new LogoError(`${file.name}: use a PNG, JPEG, WebP, GIF or SVG image.`);
-  }
-  if (file.size > MAX_LOGO_FILE) throw new LogoError(`${file.name} is over 10 MB.`);
+  const about = { file: file.name };
+  if (!LOGO_ACCEPT.split(",").includes(file.type)) throw new LogoError(msg("logos.error.type", about));
+  if (file.size > MAX_LOGO_FILE) throw new LogoError(msg("logos.error.tooLarge", about));
 
   const url = URL.createObjectURL(file);
   try {
@@ -30,11 +30,9 @@ export async function readLogo(file: File): Promise<LogoImage> {
     try {
       await img.decode();
     } catch {
-      throw new LogoError(`${file.name} couldn't be read as an image.`);
+      throw new LogoError(msg("logos.error.unreadable", about));
     }
-    if (!img.naturalWidth || !img.naturalHeight) {
-      throw new LogoError(`${file.name} has no size. Export the SVG with a width and height, or use a PNG.`);
-    }
+    if (!img.naturalWidth || !img.naturalHeight) throw new LogoError(msg("logos.error.noSize", about));
     for (const side of SIDES) {
       const k = Math.min(1, side / Math.max(img.naturalWidth, img.naturalHeight));
       const width = Math.max(1, Math.round(img.naturalWidth * k));
@@ -43,7 +41,7 @@ export async function readLogo(file: File): Promise<LogoImage> {
       canvas.width = width;
       canvas.height = height;
       const ctx = canvas.getContext("2d");
-      if (!ctx) throw new LogoError("This browser can't process images.");
+      if (!ctx) throw new LogoError(msg("logos.error.browser"));
       ctx.drawImage(img, 0, 0, width, height);
       let src = canvas.toDataURL("image/png");
       if (src.length > MAX_LOGO_SRC && isOpaque(ctx.getImageData(0, 0, width, height).data)) {
@@ -53,7 +51,7 @@ export async function readLogo(file: File): Promise<LogoImage> {
         return { name: file.name.slice(0, 200), src, width, height };
       }
     }
-    throw new LogoError(`${file.name} is too detailed to store. Try a simpler or smaller version.`);
+    throw new LogoError(msg("logos.error.tooDetailed", about));
   } finally {
     URL.revokeObjectURL(url);
   }

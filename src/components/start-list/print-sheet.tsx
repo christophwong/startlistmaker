@@ -1,4 +1,5 @@
 import { Fragment, type ReactNode } from "react";
+import { t } from "~/i18n";
 import type { CompetitionType } from "~/lib/disciplines";
 import { legend, titleLines, WIDE_BLANK } from "~/lib/export/files";
 import { logoBox, logosOn, type Logo } from "~/lib/export/logos";
@@ -19,7 +20,7 @@ function YardTable({ rows, pairs }: { rows: SheetGuide["rows"]; pairs: number })
   const depth = Math.ceil(rows.length / pairs);
   const columns = Array.from({ length: Math.ceil(rows.length / depth) }, (_, c) => rows.slice(c * depth, (c + 1) * depth));
   return (
-    <table aria-label="Yards to meters" className="border-collapse text-center tabular-nums [&_td]:border [&_td]:border-slate-300 [&_td]:px-1.5 [&_th]:border [&_th]:border-slate-300 [&_th]:px-1.5">
+    <table aria-label={t("print.previewYards")} className="border-collapse text-center tabular-nums [&_td]:border [&_td]:border-slate-300 [&_td]:px-1.5 [&_th]:border [&_th]:border-slate-300 [&_th]:px-1.5">
       <thead>
         <tr className="bg-slate-100">
           {columns.map((_, c) => (
@@ -167,7 +168,7 @@ export function PrintSheet({
         )}
       </header>
       {top.length > 0 && (
-        <div aria-label="Logos under the title" className="mb-4 flex flex-wrap items-center justify-center gap-6">
+        <div aria-label={t("print.previewLogos")} className="mb-4 flex flex-wrap items-center justify-center gap-6">
           {top.map((l) => (
             <LogoImg key={l.id} logo={l} />
           ))}
@@ -175,7 +176,7 @@ export function PrintSheet({
       )}
 
       {/* Focusable so a keyboard can scroll the preview sideways on a phone. */}
-      <div tabIndex={0} role="region" aria-label="Sheet preview" className="overflow-x-auto focus-visible:outline-2">
+      <div tabIndex={0} role="region" aria-label={t("print.preview")} className="overflow-x-auto focus-visible:outline-2">
         <table
           className={cx(
             "w-full border-collapse text-center [&_td]:border [&_td]:border-slate-300",
@@ -236,7 +237,7 @@ export function PrintSheet({
         </div>
       )}
       {sponsors.length > 0 && (
-        <div aria-label="Sponsors" className="mt-6 flex break-inside-avoid flex-wrap items-center justify-center gap-6">
+        <div aria-label={t("print.previewSponsors")} className="mt-6 flex break-inside-avoid flex-wrap items-center justify-center gap-6">
           {sponsors.map((l) => (
             <LogoImg key={l.id} logo={l} />
           ))}

@@ -437,7 +437,7 @@ describe("validateStartList", () => {
       {
         severity: "warning",
         code: "PAST_MIDNIGHT",
-        message: `The list runs past midnight from OT ${formatClock(first.ot)}. Those OTs are on the next day.`,
+        msg: { key: "issue.pastMidnight", values: { ot: formatClock(first.ot) } },
         startIds: [first.start.id],
       },
     ]);

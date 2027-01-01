@@ -9,17 +9,6 @@ export type PoolDiscipline = (typeof POOL_DISCIPLINES)[number];
 export type DepthDiscipline = (typeof DEPTH_DISCIPLINES)[number];
 export type Discipline = PoolDiscipline | DepthDiscipline;
 
-export const DISCIPLINE_NAMES: Record<Discipline, string> = {
-  STA: "Static",
-  DYN: "Dynamic",
-  DYNB: "Dynamic bi-fins",
-  DNF: "Dynamic no-fins",
-  CWT: "Constant weight",
-  CWTB: "Constant weight bi-fins",
-  CNF: "Constant weight no-fins",
-  FIM: "Free immersion",
-};
-
 /** Default block order for pool dynamic disciplines (ECAC sheets). */
 export const POOL_DYNAMIC_ORDER: PoolDiscipline[] = ["DNF", "DYNB", "DYN"];
 

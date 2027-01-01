@@ -1,22 +1,24 @@
+import type { MessageKey } from "~/i18n/message";
 import { MAX_RESULT_CELL, type Results } from "./results";
 
 /**
  * Common remarks, offered as suggestions only. A remark is the official
  * record in the organizer's own words, so any text is fine: it's never
- * checked against this list or changed to match it.
+ * checked against this list or changed to match it. The codes are what's
+ * printed, so only their meanings are translated.
  */
-export const COMMON_REMARKS: { code: string; meaning: string }[] = [
-  { code: "ok", meaning: "valid dive" },
-  { code: "latestart", meaning: "late start" },
-  { code: "pull", meaning: "pulling" },
-  { code: "under AP", meaning: "less than announced" },
-  { code: "dqbo", meaning: "disqualified: blackout" },
-  { code: "dqsp", meaning: "disqualified: surface protocol" },
-  { code: "dqairways", meaning: "disqualified: submerged airways" },
-  { code: "dqtouch", meaning: "disqualified: touch" },
-  { code: "dqlatestart", meaning: "disqualified: late start" },
-  { code: "dqpull", meaning: "disqualified: pulling" },
-  { code: "dqother", meaning: "disqualified: other rule" },
+export const COMMON_REMARKS: { code: string; meaning: MessageKey }[] = [
+  { code: "ok", meaning: "remarks.code.ok" },
+  { code: "latestart", meaning: "remarks.code.latestart" },
+  { code: "pull", meaning: "remarks.code.pull" },
+  { code: "under AP", meaning: "remarks.code.underAp" },
+  { code: "dqbo", meaning: "remarks.code.dqbo" },
+  { code: "dqsp", meaning: "remarks.code.dqsp" },
+  { code: "dqairways", meaning: "remarks.code.dqairways" },
+  { code: "dqtouch", meaning: "remarks.code.dqtouch" },
+  { code: "dqlatestart", meaning: "remarks.code.dqlatestart" },
+  { code: "dqpull", meaning: "remarks.code.dqpull" },
+  { code: "dqother", meaning: "remarks.code.dqother" },
 ];
 
 const columnOf = (results: Results, id: string) => results.columns.findIndex((c) => c.id === id);

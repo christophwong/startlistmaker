@@ -1,4 +1,5 @@
 import Papa from "papaparse";
+import { msg, UserError } from "~/i18n/message";
 import { autoMap, isResultsHeader } from "./columns";
 
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
@@ -42,12 +43,12 @@ export function toWorkbook(sheets: { sheet: string; data: unknown[][] }[]): Work
       firstError ??= e;
     }
   }
-  if (!named.length) throw firstError ?? new SpreadsheetError("The file is empty.");
+  if (!named.length) throw firstError ?? new SpreadsheetError(msg("file.empty"));
   const best = bestSheet(named);
   return { ...best.table, sheet: best.name, sheets: named };
 }
 
-export class SpreadsheetError extends Error {}
+export class SpreadsheetError extends UserError {}
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -70,15 +71,13 @@ export function toTable(cells: unknown[][]): SheetTable {
   const rows = cells.map((r) => r.map(cellToString));
   const results = rows.slice(0, MAX_TITLE_ROWS).findIndex(isResultsHeader);
   const headerIndex = results >= 0 ? results : rows.findIndex((r) => r.some(Boolean));
-  if (headerIndex === -1) throw new SpreadsheetError("The file is empty.");
+  if (headerIndex === -1) throw new SpreadsheetError(msg("file.empty"));
   const headers = rows[headerIndex];
   while (rows.length && !rows[rows.length - 1].some(Boolean)) rows.pop();
   const data = rows
     .slice(headerIndex + 1)
     .map((r) => headers.map((_, i) => r[i] ?? ""));
-  if (data.length > MAX_ROWS) {
-    throw new SpreadsheetError(`Too many rows (${data.length}); the limit is ${MAX_ROWS}.`);
-  }
+  if (data.length > MAX_ROWS) throw new SpreadsheetError(msg("file.tooManyRows", { rows: data.length, limit: MAX_ROWS }));
   return { headers, rows: data };
 }
 
@@ -88,7 +87,7 @@ export function parseCsv(text: string): SheetTable {
     skipEmptyLines: false,
   });
   if (result.errors.length && !result.data.length) {
-    throw new SpreadsheetError(`Could not read CSV: ${result.errors[0].message}`);
+    throw new SpreadsheetError(msg("file.csvUnreadable", { reason: result.errors[0].message }));
   }
   return toTable(result.data);
 }
@@ -98,8 +97,8 @@ export function parseCsv(text: string): SheetTable {
  * Anything without a tab is treated as CSV.
  */
 export function parsePasted(text: string): SheetTable {
-  if (text.length > MAX_UPLOAD_BYTES) throw new SpreadsheetError("The pasted text is larger than 5 MB.");
-  if (!text.trim()) throw new SpreadsheetError("Nothing was pasted.");
+  if (text.length > MAX_UPLOAD_BYTES) throw new SpreadsheetError(msg("file.pasteTooLarge"));
+  if (!text.trim()) throw new SpreadsheetError(msg("file.pasteEmpty"));
   const delimiter = text.split("\n", 1)[0].includes("\t") ? "\t" : ",";
   const result = Papa.parse<string[]>(text.replace(/^﻿/, ""), { delimiter, skipEmptyLines: false });
   return toTable(result.data);
@@ -110,8 +109,8 @@ export function parsePasted(text: string): SheetTable {
  * one table, XLSX every sheet (the Excel reader is loaded only when needed).
  */
 export async function readSpreadsheet(file: File): Promise<SheetTable | Workbook> {
-  if (file.size === 0) throw new SpreadsheetError("The file is empty.");
-  if (file.size > MAX_UPLOAD_BYTES) throw new SpreadsheetError("The file is larger than 5 MB.");
+  if (file.size === 0) throw new SpreadsheetError(msg("file.empty"));
+  if (file.size > MAX_UPLOAD_BYTES) throw new SpreadsheetError(msg("file.tooLarge"));
   const name = file.name.toLowerCase();
   if (name.endsWith(".xlsx")) {
     try {
@@ -120,18 +119,15 @@ export async function readSpreadsheet(file: File): Promise<SheetTable | Workbook
       return toWorkbook(sheets as { sheet: string; data: unknown[][] }[]);
     } catch (e) {
       if (e instanceof SpreadsheetError) throw e;
-      throw new SpreadsheetError("Could not read the Excel file. Is it a valid .xlsx?");
+      throw new SpreadsheetError(msg("file.excelUnreadable"));
     }
   }
-  if (name.endsWith(".xls")) {
-    throw new SpreadsheetError("Old .xls files aren't supported. Save as .xlsx or CSV.");
-  }
-  const notSpreadsheet = "This isn't a CSV or Excel file. In Google Forms, use Responses → ⋮ → Download responses (.csv).";
+  if (name.endsWith(".xls")) throw new SpreadsheetError(msg("file.oldExcel"));
   if (name.endsWith(".tsv") || name.endsWith(".csv") || file.type.includes("csv")) {
     const text = await file.text();
     // Text files never contain NUL; a binary file renamed .csv does.
-    if (text.includes("\0")) throw new SpreadsheetError(notSpreadsheet);
+    if (text.includes("\0")) throw new SpreadsheetError(msg("file.notFormsExport"));
     return name.endsWith(".tsv") ? parsePasted(text) : parseCsv(text);
   }
-  throw new SpreadsheetError(notSpreadsheet);
+  throw new SpreadsheetError(msg("file.notFormsExport"));
 }

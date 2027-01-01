@@ -2,6 +2,9 @@ import { Fragment, useMemo, useState, type ComponentProps, type ReactNode } from
 import { DayBadge } from "~/components/day-tabs";
 import { ArrowIcon, TrashIcon } from "~/components/icons";
 import { Button, cx } from "~/components/ui";
+import { rich, t } from "~/i18n";
+import { msgId, type Msg } from "~/i18n/message";
+import { slotName } from "~/lib/import/columns";
 import { disciplinesFor, isTimedDiscipline, normalizeDiscipline, type CompetitionType } from "~/lib/disciplines";
 import { checkRows, onList, type CellKey, type RegRow, type RegStart, type RowCheck } from "~/lib/registrations";
 import type { Action, AppState } from "~/state/store";
@@ -47,8 +50,9 @@ function Cell({
   className?: string;
   children: ReactNode;
 }) {
+  const problem = k && (check?.errors[k] ?? check?.warnings[k]);
   return (
-    <td className={cx(grid, "p-0", pin ? pinned : "relative", tone(check, k), className)} title={k && (check?.errors[k] ?? check?.warnings[k])}>
+    <td className={cx(grid, "p-0", pin ? pinned : "relative", tone(check, k), className)} title={problem && t(problem)}>
       {children}
     </td>
   );
@@ -98,7 +102,7 @@ function OptionInput({
 function StartCells({
   row,
   n,
-  label,
+  where,
   first,
   check,
   type,
@@ -107,7 +111,7 @@ function StartCells({
   row: RegRow;
   n: 1 | 2;
   /** "Start 2", or "Day 2" on a two-day form */
-  label: string;
+  where: Msg;
   /** The first start column group: a heavier line on its left. */
   first: boolean;
   check: RowCheck;
@@ -116,9 +120,9 @@ function StartCells({
 }) {
   const s = row.starts[n - 1];
   const k = (f: keyof RegStart) => `s${n}.${f}` as CellKey;
-  const name = `${row.firstName} ${row.lastName}`.trim() || "new athlete";
+  const name = `${row.firstName} ${row.lastName}`.trim() || t("athletes.newAthlete");
   const timed = isTimedDiscipline(normalizeDiscipline(s.discipline, type) ?? "");
-  const unit = timed ? "m:ss" : "m";
+  const unit = t("athletes.unit", { unit: timed ? "time" : "meters" });
   // Removed on its own from the start list: kept, muted, until it's put back (see Notes).
   const off = check.off?.includes(n) ? "text-muted" : undefined;
   return (
@@ -129,23 +133,23 @@ function StartCells({
           k={k("discipline")}
           value={s.discipline}
           options={disciplinesFor(type)}
-          label={`${label} discipline, ${name}`}
+          label={t("athletes.disciplineOf", { where, name })}
           onChange={(discipline) => onStart(n, { discipline })}
         />
       </Cell>
       <Cell check={check} k={k("ap")} className={off}>
-        <TextInput check={check} k={k("ap")} value={s.ap} placeholder={unit} aria-label={`${label} AP, ${name}`} onChange={(e) => onStart(n, { ap: e.target.value })} />
+        <TextInput check={check} k={k("ap")} value={s.ap} placeholder={unit} aria-label={t("athletes.apOf", { where, name })} onChange={(e) => onStart(n, { ap: e.target.value })} />
       </Cell>
       <Cell check={check} k={k("pb")} className={off}>
-        <TextInput check={check} k={k("pb")} value={s.pb} placeholder={unit} aria-label={`${label} PB, ${name}`} onChange={(e) => onStart(n, { pb: e.target.value })} />
+        <TextInput check={check} k={k("pb")} value={s.pb} placeholder={unit} aria-label={t("athletes.pbOf", { where, name })} onChange={(e) => onStart(n, { pb: e.target.value })} />
       </Cell>
       <Cell check={check} k={k("diveTime")} className={off}>
         <TextInput
           check={check}
           k={k("diveTime")}
           value={s.diveTime}
-          placeholder="m:ss"
-          aria-label={`${label} dive time, ${name}`}
+          placeholder={t("athletes.unit", { unit: "time" })}
+          aria-label={t("athletes.diveTimeOf", { where, name })}
           onChange={(e) => onStart(n, { diveTime: e.target.value })}
         />
       </Cell>
@@ -158,23 +162,23 @@ function Notes({ check, day, onPutBack }: { check: RowCheck; day?: 1 | 2; onPutB
   const warnings = Object.values(check.warnings);
   return (
     <ul className="space-y-0.5 px-2 py-1 text-xs leading-snug">
-      {check.notEntered && <li className="text-muted">Not diving Day {day}. Fill in its columns to add a start.</li>}
+      {check.notEntered && day && <li className="text-muted">{t("athletes.notDivingNote", { day })}</li>}
       {check.off?.map((n) => (
         <li key={n} className="flex flex-wrap items-center gap-x-2 text-muted">
-          Start {n} is off the list.
+          {t("athletes.startOff", { n })}
           <button type="button" onClick={() => onPutBack(n)} className="font-semibold text-accent underline-offset-2 hover:underline">
-            Put back
+            {t("athletes.putBack")}
           </button>
         </li>
       ))}
       {errors.map((m) => (
-        <li key={m} className="text-err-fg">
-          {m}
+        <li key={msgId(m)} className="text-err-fg">
+          {t(m)}
         </li>
       ))}
       {warnings.map((m) => (
-        <li key={m} className="text-warn-fg">
-          {m}
+        <li key={msgId(m)} className="text-warn-fg">
+          {t(m)}
         </li>
       ))}
     </ul>
@@ -196,7 +200,9 @@ function Chip({ tone, children }: { tone?: "err" | "warn"; children: ReactNode }
   );
 }
 
-const setDayOff =(row: RegRow, day: 1 | 2, off: boolean): [boolean, boolean] => {
+const figures = (text: ReactNode) => <strong className="tabular-nums">{text}</strong>;
+
+const setDayOff = (row: RegRow, day: 1 | 2, off: boolean): [boolean, boolean] => {
   const dayOff: [boolean, boolean] = [...(row.dayOff ?? [false, false])];
   dayOff[day - 1] = off;
   return dayOff;
@@ -215,7 +221,9 @@ export function DataStep({ state, dispatch }: { state: AppState; dispatch(a: Act
   // A two-day form shows one day at a time: the athlete columns and that day's start.
   const day = state.twoDay ? state.day : undefined;
   const startGroups: (1 | 2)[] = day ? [day] : maxStarts > 1 ? [1, 2] : [1];
-  const startWord = day ? "Day" : "Start";
+  const where = (n: 1 | 2) => slotName(n, !!day);
+  /** For messages that name the day on a two-day form. */
+  const onDay = day ?? "none";
   const [filter, setFilter] = useState<"all" | "problems">("all");
   const checks = useMemo(() => checkRows(rows, type, maxStarts, day), [rows, type, maxStarts, day]);
   const included = rows.filter((r) => onList(r, day) && !checks.get(r.id)!.notEntered);
@@ -244,10 +252,10 @@ export function DataStep({ state, dispatch }: { state: AppState; dispatch(a: Act
 
   const startHead = (n: 1 | 2, first: boolean) => (
     <Fragment key={n}>
-      <th className={cx(headCell, "min-w-24", first && "border-l border-l-line-strong")}>Discipline</th>
-      <th className={cx(headCell, "min-w-20")}>AP</th>
-      <th className={cx(headCell, "min-w-20")}>PB</th>
-      <th className={cx(headCell, "min-w-20")}>Dive time</th>
+      <th className={cx(headCell, "min-w-24", first && "border-l border-l-line-strong")}>{t("athletes.head.discipline")}</th>
+      <th className={cx(headCell, "min-w-20")}>{t("term.ap")}</th>
+      <th className={cx(headCell, "min-w-20")}>{t("term.pb")}</th>
+      <th className={cx(headCell, "min-w-20")}>{t("athletes.head.diveTime")}</th>
     </Fragment>
   );
 
@@ -256,41 +264,31 @@ export function DataStep({ state, dispatch }: { state: AppState; dispatch(a: Act
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0 flex-1 basis-80">
           <h2 className="flex items-center gap-2 text-lg font-bold tracking-tight">
-            Athletes {day && <DayBadge day={day} />}
+            {t("athletes.title")} {day && <DayBadge day={day} />}
           </h2>
-          <p className="mt-1 text-sm text-muted">Red cells keep a start off the list. Amber cells are only warnings.</p>
+          <p className="mt-1 text-sm text-muted">{t("athletes.hint")}</p>
         </div>
         <Button variant="secondary" onClick={() => dispatch({ type: "step", step: "list" })}>
-          Start list <ArrowIcon />
+          {t("tabs.list")} <ArrowIcon />
         </Button>
       </div>
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
         <Chip>
-          <strong className="tabular-nums">{included.length}</strong> athlete{included.length === 1 ? "" : "s"}
-          {startCount !== included.length && (
-            <>
-              {" "}
-              · <strong className="tabular-nums">{startCount}</strong> start{startCount === 1 ? "" : "s"}
-            </>
-          )}{" "}
-          on the {day ? `Day ${day} ` : ""}list
+          {/* One element, so the chip's gap doesn't space its words. */}
+          <span>
+            {startCount === included.length
+              ? rich("athletes.onList", { n: included.length, day: onDay, b: figures })
+              : rich("athletes.onListStarts", { n: included.length, starts: startCount, day: onDay, b: figures })}
+          </span>
         </Chip>
-        {withErrors.length > 0 && (
-          <Chip tone="err">
-            {withErrors.length} to fix
-          </Chip>
-        )}
-        {withWarnings.length > 0 && (
-          <Chip tone="warn">
-            {withWarnings.length} with warnings
-          </Chip>
-        )}
-        {notDiving > 0 && <span className="text-muted">{notDiving} not diving Day {day}</span>}
+        {withErrors.length > 0 && <Chip tone="err">{t("athletes.toFix", { n: withErrors.length })}</Chip>}
+        {withWarnings.length > 0 && <Chip tone="warn">{t("athletes.withWarnings", { n: withWarnings.length })}</Chip>}
+        {notDiving > 0 && <span className="text-muted">{t("athletes.notDivingCount", { n: notDiving, day: onDay })}</span>}
         <span className="hidden flex-1 sm:block" />
         <label className="flex min-h-11 items-center gap-2">
           <input type="checkbox" checked={filter === "problems"} onChange={(e) => setFilter(e.target.checked ? "problems" : "all")} className="size-4 accent-accent" />
-          Only rows with problems
+          {t("athletes.onlyProblems")}
         </label>
         {!day && (
           <label className="flex min-h-11 items-center gap-2">
@@ -300,80 +298,76 @@ export function DataStep({ state, dispatch }: { state: AppState; dispatch(a: Act
               onChange={(e) => dispatch({ type: "maxStarts", maxStarts: e.target.checked ? 2 : 1 })}
               className="size-4 accent-accent"
             />
-            Two starts per athlete
+            {t("athletes.twoStarts")}
           </label>
         )}
         <Button variant="secondary" size="sm" onClick={addRow}>
-          + Add athlete
+          {t("athletes.add")}
         </Button>
       </div>
 
-      <p className="text-xs text-muted md:hidden">Scroll sideways for more.</p>
+      <p className="text-xs text-muted md:hidden">{t("athletes.scroll")}</p>
       {/* The box draws the outer edge, so the last column and row drop their own lines. */}
       <div className="max-h-[70vh] overflow-auto rounded-[10px] border border-line-strong bg-surface">
         <table className="w-max min-w-full border-separate border-spacing-0 text-sm [&_tbody_tr:last-child>*]:border-b-0 [&_tbody_tr>:last-child]:border-r-0 [&_thead_tr:first-child>:last-child]:border-r-0">
           <thead className="sticky top-0 z-20">
             <tr>
-              <th rowSpan={2} className={cx(headCell, "sticky left-0 z-10 w-10 max-w-10 min-w-10 text-center")} title="Row in the file">
+              <th rowSpan={2} className={cx(headCell, "sticky left-0 z-10 w-10 max-w-10 min-w-10 text-center")} title={t("athletes.head.row")}>
                 #
               </th>
               <th colSpan={4} className={groupHead}>
-                Athlete
+                {t("athletes.head.athlete")}
               </th>
               {startGroups.map((n) => (
                 <th key={n} colSpan={4} className={cx(groupHead, "border-l border-l-line-strong")}>
-                  {startWord} {n}
+                  {t(where(n))}
                 </th>
               ))}
-              <th
-                rowSpan={2}
-                className={cx(headCell, "text-center")}
-                title={day ? `Include this athlete on the Day ${day} start list` : "Include this athlete on the start list"}
-              >
-                On list
+              <th rowSpan={2} className={cx(headCell, "text-center")} title={t("athletes.head.onListHint", { day: onDay })}>
+                {t("athletes.head.onList")}
               </th>
               <th rowSpan={2} className={cx(headCell, "min-w-64")}>
-                Notes
+                {t("athletes.head.notes")}
               </th>
               {/* After Notes, so the status columns stay in view at desktop widths. */}
-              <th rowSpan={2} className={cx(headCell, "min-w-48")} title="To tell athletes with the same name apart. Not printed or exported.">
-                Email
+              <th rowSpan={2} className={cx(headCell, "min-w-48")} title={t("athletes.head.emailHint")}>
+                {t("athletes.head.email")}
               </th>
               <th rowSpan={2} className={cx(headCell, "w-10")}>
-                <span className="sr-only">Delete</span>
+                <span className="sr-only">{t("athletes.head.delete")}</span>
               </th>
             </tr>
             <tr>
-              <th className={cx(headCell, pinned, "min-w-36")}>First name</th>
-              <th className={cx(headCell, "min-w-36")}>Last name</th>
-              <th className={cx(headCell, "min-w-16")}>Gender</th>
-              <th className={cx(headCell, "min-w-28")}>Country</th>
+              <th className={cx(headCell, pinned, "min-w-36")}>{t("athletes.head.firstName")}</th>
+              <th className={cx(headCell, "min-w-36")}>{t("athletes.head.lastName")}</th>
+              <th className={cx(headCell, "min-w-16")}>{t("athletes.head.gender")}</th>
+              <th className={cx(headCell, "min-w-28")}>{t("athletes.head.country")}</th>
               {startGroups.map((n, i) => startHead(n, i === 0))}
             </tr>
           </thead>
           <tbody>
             {shown.map((r) => {
               const check = checks.get(r.id)!;
-              const name = `${r.firstName} ${r.lastName}`.trim() || "new athlete";
+              const name = `${r.firstName} ${r.lastName}`.trim() || t("athletes.newAthlete");
               return (
                 <tr key={r.id} data-row={r.id} className={cx((!onList(r, day) || check.notEntered) && "text-muted")}>
                   <td className={cx(grid, "sticky left-0 z-10 w-10 max-w-10 min-w-10 bg-sunken text-center text-xs text-muted tabular-nums")}>
-                    {r.rowNumber ?? "new"}
+                    {r.rowNumber ?? t("athletes.newRow")}
                   </td>
                   <Cell check={check} k="name" pin>
-                    <TextInput check={check} k="name" value={r.firstName} placeholder="First" aria-label="First name" onChange={(e) => update(r.id, { firstName: e.target.value })} />
+                    <TextInput check={check} k="name" value={r.firstName} placeholder={t("athletes.firstPlaceholder")} aria-label={t("field.firstName")} onChange={(e) => update(r.id, { firstName: e.target.value })} />
                   </Cell>
                   <Cell check={check} k="name">
-                    <TextInput check={check} k="name" value={r.lastName} placeholder="Last" aria-label="Last name" onChange={(e) => update(r.id, { lastName: e.target.value })} />
+                    <TextInput check={check} k="name" value={r.lastName} placeholder={t("athletes.lastPlaceholder")} aria-label={t("field.lastName")} onChange={(e) => update(r.id, { lastName: e.target.value })} />
                   </Cell>
                   <Cell check={check} k="gender">
-                    <OptionInput check={check} k="gender" value={r.gender} options={["F", "M", "X"]} label={`Gender, ${name}`} onChange={(gender) => update(r.id, { gender })} />
+                    <OptionInput check={check} k="gender" value={r.gender} options={["F", "M", "X"]} label={t("athletes.genderOf", { name })} onChange={(gender) => update(r.id, { gender })} />
                   </Cell>
                   <Cell check={check} k="country">
-                    <TextInput check={check} k="country" value={r.country} aria-label={`Country, ${name}`} onChange={(e) => update(r.id, { country: e.target.value })} />
+                    <TextInput check={check} k="country" value={r.country} aria-label={t("athletes.countryOf", { name })} onChange={(e) => update(r.id, { country: e.target.value })} />
                   </Cell>
                   {startGroups.map((n, i) => (
-                    <StartCells key={n} row={r} n={n} label={`${startWord} ${n}`} first={i === 0} check={check} type={type} onStart={updateStart(r)} />
+                    <StartCells key={n} row={r} n={n} where={where(n)} first={i === 0} check={check} type={type} onStart={updateStart(r)} />
                   ))}
                   <Cell className="text-center">
                     <input
@@ -381,8 +375,8 @@ export function DataStep({ state, dispatch }: { state: AppState; dispatch(a: Act
                       checked={onList(r, day)}
                       disabled={check.notEntered}
                       onChange={(e) => update(r.id, day ? { dayOff: setDayOff(r, day, !e.target.checked) } : { excluded: !e.target.checked })}
-                      aria-label={day ? `Include ${name} on Day ${day}` : `Include ${name}`}
-                      title={check.notEntered ? `Not diving Day ${day}` : "On the start list"}
+                      aria-label={t("athletes.include", { name, day: onDay })}
+                      title={check.notEntered ? t("athletes.notDiving", { day: onDay }) : t("athletes.isOnList")}
                       className="accent-accent"
                     />
                   </Cell>
@@ -397,17 +391,17 @@ export function DataStep({ state, dispatch }: { state: AppState; dispatch(a: Act
                       autoComplete="off"
                       spellCheck={false}
                       value={r.email}
-                      aria-label={`Email, ${name}`}
+                      aria-label={t("athletes.emailOf", { name })}
                       onChange={(e) => update(r.id, { email: e.target.value })}
                     />
                   </Cell>
                   <Cell className="text-center">
                     <button
                       type="button"
-                      aria-label={`Delete ${name}`}
-                      title="Delete athlete"
+                      aria-label={t("athletes.delete", { name })}
+                      title={t("athletes.deleteHint")}
                       className="inline-flex h-9 w-full items-center justify-center text-muted hover:bg-err-bg hover:text-err-fg"
-                      onClick={() => confirm(`Delete ${name}? This can't be undone.`) && dispatch({ type: "deleteRow", id: r.id })}
+                      onClick={() => confirm(t("athletes.deleteConfirm", { name })) && dispatch({ type: "deleteRow", id: r.id })}
                     >
                       <TrashIcon />
                     </button>
@@ -418,7 +412,7 @@ export function DataStep({ state, dispatch }: { state: AppState; dispatch(a: Act
           </tbody>
         </table>
       </div>
-      {shown.length === 0 && <p className="text-sm text-muted">Nothing to fix.</p>}
+      {shown.length === 0 && <p className="text-sm text-muted">{t("athletes.nothing")}</p>}
     </div>
   );
 }

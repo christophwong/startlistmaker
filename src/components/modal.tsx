@@ -1,6 +1,7 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 import { CloseIcon } from "~/components/icons";
 import { Button, cx } from "~/components/ui";
+import { t } from "~/i18n";
 
 const placement = {
   center: "m-auto max-h-[90vh] w-[min(42rem,calc(100vw-2rem))] rounded-xl",
@@ -27,7 +28,7 @@ export function Modal({
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
-  const titleId = `modal-${title.toLowerCase().replace(/\W+/g, "-")}`;
+  const titleId = useId();
 
   useEffect(() => {
     const d = ref.current;
@@ -57,7 +58,7 @@ export function Modal({
             </h2>
             {description && <p className="mt-1 text-sm text-muted">{description}</p>}
           </div>
-          <Button variant="ghost" size="sm" onClick={onClose} aria-label={`Close ${title.toLowerCase()}`}>
+          <Button variant="ghost" size="sm" onClick={onClose} aria-label={t("common.close", { title })}>
             <CloseIcon className="size-5" />
           </Button>
         </div>

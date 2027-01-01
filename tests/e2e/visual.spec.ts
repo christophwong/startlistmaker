@@ -2,22 +2,51 @@
 // `npm run shots` runs only this file; images land in tmp/shots/<project>/<screen>-<theme>.png.
 // The overflow check fails on anything that pokes out past the right edge of the viewport,
 // so cut-off and overflowing UI is caught without anyone looking at the images.
+// `npm run shots:pseudo` runs it on a build in a made-up language (tests/pseudo.ts), where it also
+// fails on text that isn't in src/i18n/. So find things with tr(), not their English text.
+import fs from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
+import { PSEUDO, tr } from "./language";
 
 const isPhone = (page: Page) => (page.viewportSize()?.width ?? 1280) < 768;
+const startList = (page: Page) => page.getByRole("heading", { name: tr("list.title") });
 
-async function openWorkspaceTab(page: Page, name: "Athletes" | "Print & export") {
-  await page.goto("/#demo");
-  await expect(page.getByRole("heading", { name: "Start list" })).toBeVisible();
-  await page.getByRole("navigation", { name: "Workspace" }).getByRole("button", { name, exact: true }).click();
+async function openTab(page: Page, name: string) {
+  await page.getByRole("navigation", { name: tr("tabs.label") }).getByRole("button", { name, exact: true }).click();
   await expect(page.getByRole("heading", { name })).toBeVisible();
 }
 
+async function openWorkspaceTab(page: Page, name: string) {
+  await page.goto("/#demo");
+  await expect(startList(page)).toBeVisible();
+  await openTab(page, name);
+}
+
+async function paste(page: Page, rows: string[][]) {
+  await page.goto("/");
+  await page.getByRole("button", { name: tr("home.paste") }).click();
+  await page.getByLabel(tr("home.pasteLabel")).fill(rows.map((r) => r.join("\t")).join("\n"));
+  await page.getByRole("button", { name: tr("home.pasteRead") }).click();
+}
+
+const PROBLEMS = [
+  ["Name", "Gender", "Country", "Discipline", "AP", "PB"],
+  ["Ana Lima", "Female", "Brazil", "CWT", "30", "x"],
+  ["Bo Chen", "", "Tahiti", "FIM", "", ""],
+  ["Bo Chen", "Male", "China", "STA", "25", ""],
+  ["Cy Park", "Male", "South Korea", "CWT, FIM", "25", "30"],
+];
+
+const RESULTS = [
+  "Diver Name,Gender,Country,Discipline,AP,RP,Card,Notes,Points",
+  "Ana Reef,F,Canada,STA,1:00,2:59,WHITE,ok,35.8",
+  'Bo Kelp,M,China,DYNB,40,101 m,RED,"dqsp,dqother",0',
+  "Cy Tide,M,USA,DNF,55,,YELLOW,pull,",
+].join("\n");
+
 async function openResults(page: Page) {
   await page.goto("/");
-  const rows = ["Ana Reef,F,Canada,STA,1:00,2:59,WHITE,ok,35.8", 'Bo Kelp,M,China,DYNB,40,101 m,RED,"dqsp,dqother",0', "Cy Tide,M,USA,DNF,55,,YELLOW,pull,"];
-  const csv = ["Diver Name,Gender,Country,Discipline,AP,RP,Card,Notes,Points", ...rows].join("\n");
-  await page.getByLabel("Results file").setInputFiles({ name: "Cove-Classic-results.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+  await page.getByLabel(tr("home.uploadResultsLabel")).setInputFiles({ name: "Cove-Classic-results.csv", mimeType: "text/csv", buffer: Buffer.from(RESULTS) });
   await expect(page.locator(".print-area")).toContainText("101 m");
 }
 
@@ -27,45 +56,66 @@ const screens: { name: string; open: (page: Page) => Promise<void> }[] = [
     name: "start-list",
     open: async (page) => {
       await page.goto("/#demo");
-      await expect(page.getByRole("heading", { name: "Start list" })).toBeVisible();
+      await expect(startList(page)).toBeVisible();
     },
   },
   {
     name: "demo-picker",
     open: async (page) => {
       await page.goto("/");
-      await page.getByRole("button", { name: "Depth demo" }).click();
-      await expect(page.getByRole("dialog", { name: "Try a demo" })).toBeVisible();
+      await page.getByRole("button", { name: tr("home.demoDepth") }).click();
+      await expect(page.getByRole("dialog", { name: tr("demo.title") })).toBeVisible();
     },
   },
   {
     name: "settings",
     open: async (page) => {
       await page.goto("/#demo-pool");
-      await expect(page.getByRole("heading", { name: "Start list" })).toBeVisible();
-      if (isPhone(page)) await page.getByRole("button", { name: "Settings", exact: true }).click();
-      await page.getByText("More settings", { exact: true }).click();
-      await page.getByText("More settings", { exact: true }).scrollIntoViewIfNeeded();
-      await page.getByLabel("First dynamic lane").scrollIntoViewIfNeeded();
+      await expect(startList(page)).toBeVisible();
+      if (isPhone(page)) await page.getByRole("button", { name: tr("list.settings"), exact: true }).click();
+      await page.getByText(tr("settings.more"), { exact: true }).click();
+      await page.getByText(tr("settings.more"), { exact: true }).scrollIntoViewIfNeeded();
+      await page.getByLabel(tr("settings.firstLane")).scrollIntoViewIfNeeded();
     },
   },
   {
     name: "columns",
     open: async (page) => {
       await page.goto("/#demo");
-      await page.getByRole("button", { name: /^Columns/ }).click();
-      await expect(page.getByRole("dialog", { name: "Columns" })).toBeVisible();
+      await page.getByRole("button", { name: tr("bar.columns") }).click();
+      await expect(page.getByRole("dialog", { name: tr("columns.title") })).toBeVisible();
     },
   },
-  { name: "athletes", open: (page) => openWorkspaceTab(page, "Athletes") },
-  { name: "print-export", open: (page) => openWorkspaceTab(page, "Print & export") },
+  {
+    name: "missing-column",
+    open: async (page) => {
+      await paste(page, [["Name", "Gender", "Discipline", "Target"], ["Ana Lima", "Female", "CWT", "30"], ["Bo Chen", "Male", "FIM", "40"]]);
+      await expect(page.getByRole("heading", { name: tr("missing.title", { n: 1 }) })).toBeVisible();
+    },
+  },
+  {
+    name: "not-on-list",
+    open: async (page) => {
+      await paste(page, PROBLEMS);
+      await expect(page.getByRole("button", { name: tr("tray.leaveOff") }).first()).toBeVisible();
+    },
+  },
+  { name: "athletes", open: (page) => openWorkspaceTab(page, tr("tabs.athletes")) },
+  {
+    name: "athletes-problems",
+    open: async (page) => {
+      await paste(page, PROBLEMS);
+      await openTab(page, tr("tabs.athletes"));
+    },
+  },
+  { name: "print-export", open: (page) => openWorkspaceTab(page, tr("tabs.print")) },
   {
     name: "officials",
     open: async (page) => {
-      await openWorkspaceTab(page, "Print & export");
-      await page.getByText("Safety", { exact: true }).click();
-      await page.getByRole("button", { name: /Set judge & safety names/ }).click();
-      await expect(page.getByRole("heading", { name: /Judge & safety names/ })).toBeVisible();
+      await openWorkspaceTab(page, tr("tabs.print"));
+      await page.getByText(tr("print.sheetName", { sheet: "SAFETY" }), { exact: true }).click();
+      await page.getByRole("button", { name: tr("print.setNames") }).click();
+      await expect(page.getByRole("heading", { name: tr("crew.title") })).toBeVisible();
     },
   },
   { name: "results", open: openResults },
@@ -73,18 +123,18 @@ const screens: { name: string; open: (page: Page) => Promise<void> }[] = [
     name: "remarks",
     open: async (page) => {
       await openResults(page);
-      await page.getByRole("button", { name: "Edit remarks", exact: true }).click();
-      await expect(page.getByRole("dialog", { name: "Edit remarks" })).toBeVisible();
+      await page.getByRole("button", { name: tr("remarks.edit"), exact: true }).click();
+      await expect(page.getByRole("dialog", { name: tr("remarks.edit") })).toBeVisible();
     },
   },
   {
     name: "help",
     open: async (page) => {
       await page.goto("/#demo");
-      await expect(page.getByRole("heading", { name: "Start list" })).toBeVisible();
-      if (isPhone(page)) await page.getByRole("button", { name: "Menu" }).click();
-      await page.getByRole("button", { name: "Help" }).click();
-      await expect(page.getByRole("dialog", { name: "Help" })).toBeVisible();
+      await expect(startList(page)).toBeVisible();
+      if (isPhone(page)) await page.getByRole("button", { name: tr("header.menu") }).click();
+      await page.getByRole("button", { name: tr("header.help") }).click();
+      await expect(page.getByRole("dialog", { name: tr("help.title") })).toBeVisible();
     },
   },
 ];
@@ -114,6 +164,40 @@ async function overflowing(page: Page) {
   });
 }
 
+// English that's right in any language: the brand, the sheets' own words, and what's in the
+// files (names, countries, disciplines, headers).
+const BRAND = ["Start List Maker", "Christoph Wong", "help@startlistmaker.online"];
+const SHEET = ["Time", "OT", "WT", "Check-in", "DISP", "Result", "Remark", "1:30 PM"];
+const FILES = ["sample-depth-2day.csv", "sample-pool.csv", "Cove-Classic-results.csv", "Dive Time", "PB", "CWTB", "DYNB"];
+const cells = [RESULTS, ...["depth-2day", "pool"].map((n) => fs.readFileSync(`src/samples/${n}.csv`, "utf8"))].flatMap((f) => f.split(/[,\n"]+/));
+const names = cells.filter((c) => /^[A-Z][a-z]+ [A-Z][a-z]+$/.test(c) && c !== "Email Address").flatMap((c) => c.split(" "));
+const DATA = [...new Set([...BRAND, ...SHEET, ...FILES, ...PROBLEMS.flat(), ...cells, ...names].map((s) => s.trim()))]
+  .filter((s) => /[A-Za-z]{2}/.test(s))
+  .sort((a, b) => b.length - a.length)
+  .map((s) => new RegExp(`(?<![A-Za-z])${s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![A-Za-z])`, "g"));
+/** Country codes and disciplines. */
+const CODE = /\b[A-Z]{3}\b/g;
+const DATE = /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun), [A-Z][a-z]{2} \d+, \d{4}\b/g;
+
+/** English left on the screen in a pseudo-language build: text that isn't in src/i18n/. */
+async function untranslated(page: Page) {
+  const texts = await page.evaluate(() => {
+    const out: string[] = [];
+    const root = document.querySelector("dialog[open]") ?? document.body;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const el = n.parentElement!;
+      if (!el.closest("script, style, .print-area") && el.checkVisibility()) out.push(n.textContent!);
+    }
+    for (const el of root.querySelectorAll("*")) {
+      for (const a of ["aria-label", "title", "placeholder", "alt"]) if (el.hasAttribute(a)) out.push(el.getAttribute(a)!);
+    }
+    return out;
+  });
+  const left = (s: string) => [DATE, ...DATA, CODE].reduce((rest, known) => rest.replace(known, ""), s);
+  return [...new Set(texts)].filter((s) => /[A-Za-z]{2}/.test(left(s)));
+}
+
 for (const theme of ["light", "dark"] as const) {
   for (const screen of screens) {
     test(`${screen.name} (${theme}) fits the viewport`, async ({ page }, info) => {
@@ -121,6 +205,7 @@ for (const theme of ["light", "dark"] as const) {
       await screen.open(page);
       await page.screenshot({ path: `tmp/shots/${info.project.name}/${screen.name}-${theme}.png` });
       expect(await overflowing(page)).toEqual([]);
+      if (PSEUDO) expect(await untranslated(page)).toEqual([]);
     });
   }
 }

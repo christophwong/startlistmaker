@@ -39,12 +39,7 @@ export const MAX_SCALE = 300;
 /** The S / M / L sizes saved before the size became a percentage (were ⅔, 1, 4⁄3; on the slider's 5 % steps). */
 export const LEGACY_SCALE = { S: 65, M: 100, L: 135 } as const;
 
-export const PLACE_LABELS: Record<LogoPlace, string> = {
-  HEADER_LEFT: "Header, left",
-  HEADER_RIGHT: "Header, right",
-  TOP: "Under the title",
-  SPONSORS: "After the list",
-};
+export const PLACES: LogoPlace[] = ["HEADER_LEFT", "HEADER_RIGHT", "TOP", "SPONSORS"];
 
 /** As before logos could be set per sheet: no logos on the safety schedule, no sponsors on the judge sheet. */
 export const defaultSheets = (place: LogoPlace): SheetKind[] =>
