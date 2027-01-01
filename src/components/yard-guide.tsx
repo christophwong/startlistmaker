@@ -1,4 +1,3 @@
-import { SHEETS } from "~/lib/export/files";
 import type { SheetKind } from "~/lib/export/table";
 import type { GuidePlace, YardGuide } from "~/lib/export/yards";
 import { Field, Segmented } from "./ui";
@@ -72,7 +71,7 @@ export function YardGuideOptions({
               max={5000}
               defaultValue={guide.upToYd ?? ""}
               placeholder={String(autoUpTo)}
-              hint={guide.upToYd === null ? "yards; blank = past the longest AP" : "yards"}
+              hint={guide.upToYd === null ? "yards, blank = automatic" : "yards"}
               onChange={(e) => {
                 if (!e.target.value.trim()) return set({ upToYd: null });
                 const n = whole(e.target.value, 10, 5000);
@@ -82,9 +81,7 @@ export function YardGuideOptions({
           </div>
         </>
       ) : (
-        <p className="-mt-2 text-xs text-muted">
-          For a pool measured in yards: a table of lengths in meters on the {SHEETS[sheet].label.toLowerCase()} sheet, for judges.
-        </p>
+        <p className="-mt-2 text-xs text-muted">A conversion table for pools measured in yards.</p>
       )}
     </div>
   );

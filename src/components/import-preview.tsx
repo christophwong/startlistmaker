@@ -28,8 +28,7 @@ export function MissingColumns({ labels }: { labels: string[] }) {
   if (!labels.length) return null;
   return (
     <Alert tone="error">
-      No column is chosen for <strong>{labels.join(", ")}</strong>. No athlete can be read until you choose{" "}
-      {labels.length === 1 ? "one" : "them"} under “Use as” below. Columns that aren't used are under “Show them”.
+      Choose the columns for <strong>{labels.join(", ")}</strong> under “Use as”.
     </Alert>
   );
 }
@@ -136,11 +135,9 @@ export function MappingTable({
       </ul>
       {unused > 0 && (
         <p className="border-t border-line px-4 py-3 text-sm text-muted">
-          {showUnused
-            ? `${unused} column${unused === 1 ? " isn't" : "s aren't"} used.`
-            : `${unused} more column${unused === 1 ? " isn't" : "s aren't"} used (timestamps, notes and the like).`}{" "}
+          {plural(unused, "unused column")}{" "}
           <button type="button" className="font-semibold text-accent hover:underline" onClick={() => setShowUnused(!showUnused)}>
-            {showUnused ? "Hide them" : "Show them"}
+            {showUnused ? "Hide" : "Show"}
           </button>
         </p>
       )}
@@ -188,11 +185,12 @@ export function ResultCard({ rows, common, day }: { rows: ParsedRow[]; common: s
           athlete{ready.length === 1 ? "" : "s"} ready{starts !== ready.length && ` · ${plural(starts, "start")}`}
         </span>
       </p>
-      <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm tabular-nums">
-        {key("bg-ok-fg", `${ready.length} ready`)}
-        {key("bg-err-fg", `${fixing} need${fixing === 1 ? "s" : ""} fixing`)}
-        {key("bg-muted", `${skipped} skipped`)}
-      </p>
+      {(fixing > 0 || skipped > 0) && (
+        <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm tabular-nums">
+          {fixing > 0 && key("bg-err-fg", `${fixing} to fix`)}
+          {skipped > 0 && key("bg-muted", `${skipped} skipped`)}
+        </p>
+      )}
       {(groups.length > 0 || common.length > 0 || warned > 0) && (
         <div className="mt-3 space-y-1 border-t border-line-soft pt-3 text-sm">
           {groups.map((g) => (
@@ -207,8 +205,7 @@ export function ResultCard({ rows, common, day }: { rows: ParsedRow[]; common: s
           ))}
           {warned > 0 && (
             <p className="text-warn-fg">
-              <strong className="tabular-nums">{plural(warned, "row")}</strong> {warned === 1 ? "has" : "have"} warnings. Warnings don't keep
-              anyone off the list; Athletes shows them.
+              <strong className="tabular-nums">{plural(warned, "row")}</strong> with warnings, shown on Athletes.
             </p>
           )}
         </div>

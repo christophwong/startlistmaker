@@ -147,14 +147,14 @@ export function ScheduleCard({
         <div className="grid grid-cols-2 gap-3">
           <Field label="First OT" name="startTime" type="time" defaultValue={toTimeInput(values.startTime)} error={errors.startTime} />
           <Field
-            label={pool ? "Lanes" : "Zones"}
+            label={pool ? "Dynamic lanes" : "Zones"}
             name="lanes"
             type="number"
             min={1}
             max={10}
             defaultValue={values.lanes}
             error={errors.lanes}
-            hint={pool ? "dynamic, in parallel" : "starts in parallel"}
+            hint={pool ? undefined : "starts in parallel"}
           />
         </div>
         <Segmented
@@ -178,7 +178,7 @@ export function ScheduleCard({
             hint={spacing === "DIVE_TIME" ? "minutes" : undefined}
           />
           {spacing === "DIVE_TIME" ? (
-            <Field label="Buffer" name="bufferMin" type="number" min={0} defaultValue={values.bufferMin} error={errors.bufferMin} hint="minutes after the longest dive time" />
+            <Field label="Buffer" name="bufferMin" type="number" min={0} defaultValue={values.bufferMin} error={errors.bufferMin} hint="minutes after the longest dive" />
           ) : (
             hidden("bufferMin")
           )}
@@ -205,7 +205,7 @@ export function ScheduleCard({
           type="number"
           min={0}
           defaultValue={values.halftimeBreakMin}
-          hint="minutes, 0 = none. Added near the middle when the list has no other break."
+          hint="minutes, 0 = none. Only if there's no other break."
           error={errors.halftimeBreakMin}
         />
 
@@ -238,14 +238,13 @@ export function ScheduleCard({
             )}
             <div className="grid grid-cols-2 gap-3">
               <Field
-                label={pool ? "First dynamic lane" : "First zone"}
+                label={pool ? "First dynamic lane" : "First zone number"}
                 name="firstLane"
                 type="number"
                 min={1}
                 max={10}
                 defaultValue={values.firstLane}
                 error={errors.firstLane}
-                hint={pool ? "e.g. 2: dynamic in lane 2" : "number printed for zone 1"}
               />
               {pool ? (
                 <Field
@@ -284,12 +283,12 @@ export function ScheduleCard({
                 />
                 <RadioGroup
                   stacked
-                  label="Round 2 order (two rounds)"
+                  label="Round 2 order"
                   name="round2Order"
                   defaultValue={values.round2Order}
                   options={[
-                    { value: "ROUND1_ORDER", label: "Same athlete order as round 1", description: "Everyone gets about the same rest." },
-                    { value: "SORTED", label: "Re-sort by the rules" },
+                    { value: "ROUND1_ORDER", label: "Same as round 1", description: "Everyone gets about the same rest." },
+                    { value: "SORTED", label: "Sort again" },
                   ]}
                 />
                 <div className="grid grid-cols-2 gap-3">
@@ -328,11 +327,11 @@ export function ScheduleCard({
               defaultValue={values.groupBy}
               onChange={(v) => setGroupBy(v as SettingsValues["groupBy"])}
               options={[
-                { value: "DISCIPLINE", label: "By discipline", description: "One block per discipline, in the order below." },
+                { value: "DISCIPLINE", label: "By discipline", description: "One block each, in the order below." },
                 {
                   value: "MIXED",
                   label: "Mixed",
-                  description: pool ? "Static apart (first or last, as below), dynamic disciplines together." : "All disciplines sorted together.",
+                  description: pool ? "Dynamic together; static first or last, as below." : "All sorted together.",
                 },
               ]}
             />
@@ -368,11 +367,9 @@ export function ScheduleCard({
           <Button type="submit" variant={pending || manualOrder ? "primary" : "secondary"}>
             <SortIcon /> Re-sort list
           </Button>
-          <p className="text-xs text-muted">
-            {pending
-              ? "Re-sort to apply the new order settings. Moves and breaks made by hand are replaced; Undo brings them back."
-              : "Times change as you type. Order settings apply when you re-sort, and Undo takes it back."}
-          </p>
+          {pending && (
+            <p className="text-xs text-muted">Re-sort to apply. This replaces moves and breaks made by hand; you can undo it.</p>
+          )}
         </div>
       </form>
     </SideCard>

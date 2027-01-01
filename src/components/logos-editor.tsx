@@ -42,13 +42,8 @@ function AddButton({ label, multiple, onFiles }: { label: string; multiple?: boo
 
 /** Removing a logo takes it off every sheet; unticking leaves it off just this one. */
 function removeMessage(logo: Logo, sheet: SheetKind): string {
-  const on = SHEET_ORDER.filter((s) => logo.sheets.includes(s)).map((s) => SHEETS[s].label);
-  const where = on.length ? `every sheet (${on.join(", ")})` : "every sheet";
-  const label = SHEETS[sheet].label.toLowerCase();
-  return `Remove ${logo.name}? It comes off ${where}. To leave it off only the ${label} sheet, untick “On ${label} sheet” instead.`;
+  return `Remove ${logo.name} from every sheet? To hide it on this one only, untick “On ${SHEETS[sheet].label.toLowerCase()} sheet” instead.`;
 }
-
-const SHEET_ORDER = Object.keys(SHEETS) as SheetKind[];
 
 /**
  * Header logos (competition, AIDA) beside the title and sponsor logos after
@@ -107,11 +102,7 @@ export function LogosEditor({
 
   return (
     <div className="space-y-3">
-      <p className="text-sm text-muted">
-        Competition and AIDA logos go beside the title. Sponsor logos go after the list, on the last page. Tick “On{" "}
-        {SHEETS[sheet].label.toLowerCase()} sheet” for the logos this sheet prints. They're remembered on this device for your
-        next list.
-      </p>
+      <p className="text-xs text-muted">Remembered on this device for your next list.</p>
       <div className="flex flex-wrap items-center gap-2">
         {logos.length === 0 && saved.length > 0 && (
           <Button size="sm" onClick={() => dispatch({ type: "addLogos", logos: saved.map(({ id: _, ...l }) => l) })}>

@@ -219,8 +219,7 @@ export function OfficialsStep({ state, dispatch }: { state: AppState; dispatch(a
             Judge & safety names {state.twoDay && <DayBadge day={state.day} />}
           </h2>
           <p className="mt-1 max-w-2xl text-muted">
-            Select starts, then set names for all of them at once. Names stay with the {zone.toLowerCase()} and time, not the
-            diver, so reordering the list moves divers under them.
+            Select starts, then set their names. Names stay with the time and {zone.toLowerCase()}, not the diver.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -236,8 +235,7 @@ export function OfficialsStep({ state, dispatch }: { state: AppState; dispatch(a
 
       {crewOutOfDate(crew, rows) && (
         <Alert tone="warning">
-          The start list has changed since names were set (a different number of OTs or {zone.toLowerCase()}s). Names stay on
-          their OT and {zone.toLowerCase()}, so check them below.
+          The start list has changed since names were set. Check them below.
         </Alert>
       )}
 
@@ -275,8 +273,7 @@ export function OfficialsStep({ state, dispatch }: { state: AppState; dispatch(a
           </Button>
         </div>
         <p className="text-xs text-muted">
-          Chips combine: “After break” and “{zone} 2” selects {zone.toLowerCase()} 2 after the break. Shift-click a checkbox to
-          select a range.
+          Chips combine. Shift-click a checkbox to select a range.
           {crew.sections.length === 0 && " "}
           {crew.sections.length === 0 && (
             <button

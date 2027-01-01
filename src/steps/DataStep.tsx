@@ -1,7 +1,7 @@
 import { Fragment, useMemo, useState, type ComponentProps, type ReactNode } from "react";
 import { DayBadge } from "~/components/day-tabs";
 import { ArrowIcon, TrashIcon } from "~/components/icons";
-import { Alert, Button, cx } from "~/components/ui";
+import { Button, cx } from "~/components/ui";
 import { disciplinesFor, isTimedDiscipline, normalizeDiscipline, type CompetitionType } from "~/lib/disciplines";
 import { checkRows, onList, type CellKey, type RegRow, type RegStart, type RowCheck } from "~/lib/registrations";
 import type { Action, AppState } from "~/state/store";
@@ -209,9 +209,6 @@ const putBack = (row: RegRow, n: 1 | 2): RegRow["startOff"] => {
   return startOff.some(Boolean) ? startOff : undefined;
 };
 
-const label = (key: CellKey, start: string) =>
-  key === "name" ? "Name" : key === "gender" ? "Gender" : key === "country" ? "Country" : key.replace(/^s(\d)\.(\w+)$/, (_, n, f) => `${start} ${n} ${f === "diveTime" ? "dive time" : f.toUpperCase()}`);
-
 export function DataStep({ state, dispatch }: { state: AppState; dispatch(a: Action): void }) {
   const { registrations: rows, maxStarts } = state;
   const type = state.settings.type;
@@ -261,10 +258,7 @@ export function DataStep({ state, dispatch }: { state: AppState; dispatch(a: Act
           <h2 className="flex items-center gap-2 text-lg font-bold tracking-tight">
             Athletes {day && <DayBadge day={day} />}
           </h2>
-          <p className="mt-1 text-muted">
-            Every change shows on the start list. Red cells keep a start off the list until they're fixed; fixed and new
-            athletes wait under “not on the list” there. Amber cells are only warnings. The Notes column says what's wrong.
-          </p>
+          <p className="mt-1 text-sm text-muted">Red cells keep a start off the list. Amber cells are only warnings.</p>
         </div>
         <Button variant="secondary" onClick={() => dispatch({ type: "step", step: "list" })}>
           Start list <ArrowIcon />
@@ -277,7 +271,7 @@ export function DataStep({ state, dispatch }: { state: AppState; dispatch(a: Act
           {startCount !== included.length && (
             <>
               {" "}
-              · <strong className="tabular-nums">{startCount}</strong> starts
+              · <strong className="tabular-nums">{startCount}</strong> start{startCount === 1 ? "" : "s"}
             </>
           )}{" "}
           on the {day ? `Day ${day} ` : ""}list
@@ -293,7 +287,6 @@ export function DataStep({ state, dispatch }: { state: AppState; dispatch(a: Act
           </Chip>
         )}
         {notDiving > 0 && <span className="text-muted">{notDiving} not diving Day {day}</span>}
-        <span className="text-muted">{type === "POOL" ? "Pool" : "Depth"} competition</span>
         <span className="hidden flex-1 sm:block" />
         <label className="flex min-h-11 items-center gap-2">
           <input type="checkbox" checked={filter === "problems"} onChange={(e) => setFilter(e.target.checked ? "problems" : "all")} className="size-4 accent-accent" />
@@ -314,17 +307,8 @@ export function DataStep({ state, dispatch }: { state: AppState; dispatch(a: Act
           + Add athlete
         </Button>
       </div>
-      {withErrors.length > 0 && (
-        <Alert tone="error">
-          {withErrors.length} athlete{withErrors.length === 1 ? " has" : "s have"} a problem that keeps a start off the list:{" "}
-          {[...new Set(withErrors.flatMap((r) => Object.keys(checks.get(r.id)!.errors) as CellKey[]))]
-            .map((k) => label(k, startWord))
-            .join(", ")}
-          .
-        </Alert>
-      )}
 
-      <p className="text-xs text-muted md:hidden">Scroll sideways for the start columns.</p>
+      <p className="text-xs text-muted md:hidden">Scroll sideways for more.</p>
       {/* The box draws the outer edge, so the last column and row drop their own lines. */}
       <div className="max-h-[70vh] overflow-auto rounded-[10px] border border-line-strong bg-surface">
         <table className="w-max min-w-full border-separate border-spacing-0 text-sm [&_tbody_tr:last-child>*]:border-b-0 [&_tbody_tr>:last-child]:border-r-0 [&_thead_tr:first-child>:last-child]:border-r-0">

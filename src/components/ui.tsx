@@ -152,6 +152,7 @@ export function RadioGroup({
 /** Radio buttons drawn as a segmented control (two or three short choices). */
 export function Segmented({
   label,
+  hideLabel,
   name,
   options,
   value,
@@ -159,6 +160,8 @@ export function Segmented({
   onChange,
 }: {
   label: string;
+  /** For screen readers only, where the card's title already says it. */
+  hideLabel?: boolean;
   name: string;
   options: { value: string; label: string }[];
   /** Controlled; otherwise `defaultValue`. */
@@ -168,7 +171,7 @@ export function Segmented({
 }) {
   return (
     <fieldset>
-      <legend className="mb-1 text-sm font-medium">{label}</legend>
+      <legend className={hideLabel ? "sr-only" : "mb-1 text-sm font-medium"}>{label}</legend>
       <div className="grid auto-cols-fr grid-flow-col gap-1 rounded-[9px] bg-sunken p-1">
         {options.map((o) => (
           <label

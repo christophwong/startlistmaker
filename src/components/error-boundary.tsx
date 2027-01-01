@@ -36,8 +36,8 @@ function CrashScreen({ error }: { error: Error }) {
         <LogoMark />
         <h1 className="text-2xl font-bold tracking-tight">Something went wrong</h1>
         <p className="text-ink-2">
-          The page hit an error. Your work up to your last change is usually kept: reloading should bring it back.
-          {saved && " To be safe, save it as a project file first."}
+          Reloading should bring your work back.
+          {saved && " To be safe, save it as a project first."}
         </p>
         <div className="flex flex-wrap gap-2">
           {saved && <Button onClick={() => downloadProject(saved)}>Save project</Button>}

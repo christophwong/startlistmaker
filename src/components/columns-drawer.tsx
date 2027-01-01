@@ -42,7 +42,7 @@ export function ColumnsDrawer({ state, dispatch, open, onClose }: { state: AppSt
       onClose={onClose}
       side
       title="Columns"
-      description={`${source.filename} · ${rows} row${rows === 1 ? "" : "s"} · ${source.table.headers.length} columns. Changes update the list behind this panel.`}
+      description={`${source.filename} · ${rows} row${rows === 1 ? "" : "s"} · ${source.table.headers.length} columns`}
     >
       <div className="space-y-4">
         <SideCard title="Competition">
@@ -75,12 +75,8 @@ export function ColumnsDrawer({ state, dispatch, open, onClose }: { state: AppSt
               ]}
             />
             <p className="text-xs text-muted">
-              {counts ? `Detected from the disciplines in the file: ${counts}.` : "No disciplines read yet."}{" "}
-              {days
-                ? "The form has one section per day, so you get a start list for each day from the same athletes."
-                : maxStarts > 1
-                  ? "The file has second-start columns, so athletes may have two starts."
-                  : "One start per athlete."}
+              {counts ? `Detected from ${counts}.` : "No disciplines read yet."}{" "}
+              {days ? "One start list for each day." : maxStarts > 1 ? "Up to two starts per athlete." : "One start per athlete."}
             </p>
           </div>
         </SideCard>

@@ -186,7 +186,6 @@ export function parseRow(
   if (emergencyName && !emergencyPhone) {
     ({ name: emergencyName, phone: emergencyPhone } = splitContact(emergencyName));
   }
-  if (!emergencyName && !emergencyPhone) warnings.push("No emergency contact.");
 
   const starts: StartDraft[] = [];
   const s1 = parseStart(1, get, ctx, errors, warnings);
@@ -316,7 +315,7 @@ export function parseRows(rows: string[][], mapping: Mapping, ctx: ImportContext
 }
 
 /**
- * Warnings that every imported athlete has, such as "No emergency contact."
+ * Warnings that every imported athlete has, such as "Gender is missing."
  * when the form has no such question. They're shown once, not on every row,
  * so the row-specific ones stand out.
  */

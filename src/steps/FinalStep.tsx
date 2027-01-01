@@ -32,16 +32,15 @@ function Toggle({ label, checked, onChange }: { label: string; checked: boolean;
  */
 function SheetDetails({ state, dispatch }: { state: AppState; dispatch(a: Action): void }) {
   const { event } = state;
-  const gaps = [!event.name && "name", !event.date && "date", !event.location && "location"].filter(Boolean);
+  const gaps = [!event.name && "event name", !event.date && "date", !event.location && "location"].filter(Boolean);
   return (
     <SideCard title="Sheet details">
       <div className="space-y-3">
         {gaps.length > 0 && (
           <p className="rounded-lg bg-warn-bg px-2.5 py-1.5 text-xs text-warn-fg">
-            No event {gaps.join(" or ")} yet: the sheet prints without {gaps.length === 1 ? "it" : "them"}. Add {gaps.length === 1 ? "it" : "them"} at the top of the page.
+            Missing at the top of the page: {gaps.join(", ")}.
           </p>
         )}
-        {state.twoDay && <p className="text-xs text-muted">The sheet adds the day to the name: “· Day {state.day}”.</p>}
         <Field
           label="Note on the sheet"
           name="sheetNotes"
@@ -59,9 +58,9 @@ const SHEET_KINDS: SheetKind[] = ["ATHLETES", "JUDGES", "SAFETY", "RESULTS"];
 
 const SHEET_HINTS: Record<SheetKind, string> = {
   ATHLETES: "The start list for divers.",
-  JUDGES: "A form for the judges: RP, RESULT (card), Remarks and Points are left blank to fill in by hand.",
-  SAFETY: "The safety divers' and deck crew's schedule, with their names per OT and zone. Prints landscape.",
-  RESULTS: "A form for results on the day: RP, Result (card), Remark, Points and Rank are left blank to fill in by hand.",
+  JUDGES: "A blank form for judges to fill in by hand.",
+  SAFETY: "The safety and deck crew's schedule. Prints landscape.",
+  RESULTS: "A blank results form to fill in by hand.",
 };
 
 export function FinalStep({ state, dispatch }: { state: AppState; dispatch(a: Action): void }) {
@@ -115,21 +114,16 @@ export function FinalStep({ state, dispatch }: { state: AppState; dispatch(a: Ac
             <h2 className="flex items-center gap-2 text-lg font-bold tracking-tight">
               Print & export {state.twoDay && <DayBadge day={state.day} />}
             </h2>
-            <p className="text-sm text-muted">
-              Check the sheet, then print it or download it.{" "}
-              <span className="tabular-nums">
-                {starts} {unit}
-                {starts === 1 ? "" : "s"}
-              </span>
-              .
+            <p className="text-sm text-muted tabular-nums">
+              {starts} {unit}
+              {starts === 1 ? "" : "s"}
             </p>
           </div>
         </div>
 
         {crewSheet && crewOutOfDate(state.crew, rows) && (
           <Alert tone="warning">
-            The start list has changed since judge and safety names were set. Names stay on their OT and zone; check them on
-            the names screen before printing.
+            The start list has changed since judge and safety names were set. Check them before printing.
           </Alert>
         )}
         {problems.length > 0 && (
@@ -162,14 +156,13 @@ export function FinalStep({ state, dispatch }: { state: AppState; dispatch(a: Ac
               <>
                 <Segmented
                   label="Sheet to print or download"
+                  hideLabel
                   name="sheet"
                   options={SHEET_KINDS.map((k) => ({ value: k, label: SHEETS[k].label }))}
                   value={print.sheet}
                   onChange={(v) => setPrint({ sheet: v as SheetKind })}
                 />
-                <p className="mt-2 text-xs text-muted">
-                  {results ? "Your results, laid out like the start list." : SHEET_HINTS[print.sheet]}
-                </p>
+                {!results && <p className="mt-2 text-xs text-muted">{SHEET_HINTS[print.sheet]}</p>}
               </>
             )}
             {print.sheet === "RESULTS" && <ResultsUpload state={state} dispatch={dispatch} />}
@@ -180,7 +173,7 @@ export function FinalStep({ state, dispatch }: { state: AppState; dispatch(a: Ac
                     ? `Names set on ${named} of ${starts} starts.`
                     : print.sheet === "JUDGES"
                       ? "No names yet: the Judge column prints blank."
-                      : "No names yet: add the safety divers, deck and warm-up crew."}
+                      : "No names yet."}
                 </p>
                 <Button
                   variant={print.sheet === "SAFETY" && !hasNames(state.crew) ? "primary" : "secondary"}
@@ -210,7 +203,7 @@ export function FinalStep({ state, dispatch }: { state: AppState; dispatch(a: Ac
               </Button>
             </div>
             <p className="mt-3 text-xs text-muted">
-              Files are made in this browser. For a PDF, choose Save as PDF as the printer in the print dialog.
+              For a PDF, choose “Save as PDF” in the print dialog.
             </p>
             <div className="mt-3 border-t border-line-soft pt-3">
               <Button

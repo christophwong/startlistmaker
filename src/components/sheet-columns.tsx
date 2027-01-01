@@ -57,7 +57,7 @@ export function SheetColumnsEditor({
           </button>
         )}
       </legend>
-      <p className="mb-2 text-xs text-muted">Untick to leave a column off; type to rename its header. Print, CSV and Excel all follow.</p>
+      <p className="mb-2 text-xs text-muted">Untick to hide a column. Type to rename it.</p>
       <ul className="space-y-1">
         {columns.map((c) => {
           const on = shown(c.id);

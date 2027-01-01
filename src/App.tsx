@@ -86,7 +86,7 @@ export default function App() {
     setRemember(value, state);
   };
   const clearAll = () => {
-    if (!confirm("Clear all data? This removes the athletes, the start list, results, your logos and anything else remembered on this device.")) return;
+    if (!confirm("Clear all data? This removes the athletes, start lists, results and logos from this device.")) return;
     clearStorage();
     setRememberState(false);
     dispatch({ type: "reset" });

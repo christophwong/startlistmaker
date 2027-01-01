@@ -30,8 +30,44 @@ const screens: { name: string; open: (page: Page) => Promise<void> }[] = [
       await expect(page.getByRole("heading", { name: "Start list" })).toBeVisible();
     },
   },
+  {
+    name: "demo-picker",
+    open: async (page) => {
+      await page.goto("/");
+      await page.getByRole("button", { name: "Depth demo" }).click();
+      await expect(page.getByRole("dialog", { name: "Try a demo" })).toBeVisible();
+    },
+  },
+  {
+    name: "settings",
+    open: async (page) => {
+      await page.goto("/#demo-pool");
+      await expect(page.getByRole("heading", { name: "Start list" })).toBeVisible();
+      if (isPhone(page)) await page.getByRole("button", { name: "Settings", exact: true }).click();
+      await page.getByText("More settings", { exact: true }).click();
+      await page.getByText("More settings", { exact: true }).scrollIntoViewIfNeeded();
+      await page.getByLabel("First dynamic lane").scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    name: "columns",
+    open: async (page) => {
+      await page.goto("/#demo");
+      await page.getByRole("button", { name: /^Columns/ }).click();
+      await expect(page.getByRole("dialog", { name: "Columns" })).toBeVisible();
+    },
+  },
   { name: "athletes", open: (page) => openWorkspaceTab(page, "Athletes") },
   { name: "print-export", open: (page) => openWorkspaceTab(page, "Print & export") },
+  {
+    name: "officials",
+    open: async (page) => {
+      await openWorkspaceTab(page, "Print & export");
+      await page.getByText("Safety", { exact: true }).click();
+      await page.getByRole("button", { name: /Set judge & safety names/ }).click();
+      await expect(page.getByRole("heading", { name: /Judge & safety names/ })).toBeVisible();
+    },
+  },
   { name: "results", open: openResults },
   {
     name: "remarks",

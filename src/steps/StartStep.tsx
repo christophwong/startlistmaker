@@ -111,15 +111,14 @@ export function StartStep({ dispatch, onHelp }: { dispatch(a: Action): void; onH
       }}
     />
   );
-  const secondary = "inline-flex min-h-11 items-center justify-center rounded-lg bg-surface px-2 text-sm font-semibold ring-1 ring-line hover:bg-sunken";
+  const secondary = "inline-flex min-h-11 items-center justify-center rounded-lg bg-surface px-2 text-center text-sm font-semibold ring-1 ring-line hover:bg-sunken";
 
   return (
     <div className="space-y-12 py-4 sm:py-10">
       {/* Phone: headline, upload, then the steps. From md: headline and steps on the left, upload on the right. */}
       <div className="grid items-start gap-x-10 gap-y-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] md:grid-rows-[auto_1fr]">
-        <section className="space-y-4 md:pt-3">
+        <section className="md:pt-3">
           <h1 className="text-[32px] leading-[1.08] font-bold tracking-tight sm:text-[44px]">From Google Form to official start list.</h1>
-          <p className="max-w-[30em] text-lg text-ink-2">Turn your Google Forms export into a printable start list.</p>
         </section>
         <div className="space-y-3 md:col-start-2 md:row-span-2 md:row-start-1">
           <div className="rounded-2xl bg-surface p-3 shadow-lg shadow-ink/5 ring-1 ring-line">
@@ -136,7 +135,8 @@ export function StartStep({ dispatch, onHelp }: { dispatch(a: Action): void; onH
               )}
             >
               <FileUploadIcon className="size-10 text-muted" />
-              <span className="text-[17px] font-semibold">Drop your Google Forms export here</span>
+              {/* Nothing to drop on a phone. */}
+              <span className="hidden text-[17px] font-semibold sm:block">Drop your file here</span>
               <span className="inline-flex min-h-12 items-center gap-2 rounded-[10px] bg-accent px-4 font-semibold text-on-accent sm:px-5">
                 <UploadIcon className="hidden size-5 sm:block" />
                 Upload your Google Forms export
@@ -177,7 +177,7 @@ export function StartStep({ dispatch, onHelp }: { dispatch(a: Action): void; onH
             <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-line-soft pt-3">
               <div>
                 <p className="text-sm font-semibold">Competition over?</p>
-                <p className="text-[13px] text-muted">Get your results on a sheet like the start list.</p>
+                <p className="text-[13px] text-muted">Print your results like the start list.</p>
               </div>
               <label className={cx(secondary, "cursor-pointer px-3.5 has-focus-visible:outline-2 has-focus-visible:outline-accent")}>
                 Upload results
@@ -189,10 +189,7 @@ export function StartStep({ dispatch, onHelp }: { dispatch(a: Action): void; onH
           {error && <Alert tone="error">{error}</Alert>}
 
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-break-bg px-4 py-3.5 text-break-fg">
-            <div>
-              <p className="font-semibold">New here? Try it with sample data.</p>
-              <p className="text-[13px] text-break-fg/75">Made-up athletes in a depth or pool competition, ready to arrange.</p>
-            </div>
+            <p className="font-semibold">New here? Try it with sample data.</p>
             <div className="flex gap-2">
               <button
                 type="button"
@@ -224,9 +221,9 @@ export function StartStep({ dispatch, onHelp }: { dispatch(a: Action): void; onH
         <section aria-label="In three steps" className="space-y-4 md:col-start-1 md:row-start-2">
           <ol className="space-y-2.5">
             {[
-              "Upload your Google Forms export, or paste it from Google Sheets",
-              "Your start list is ready in seconds. Move athletes around, add breaks and adjust start times",
-              "Add your logos and print it, or save it as PDF, CSV or Excel",
+              "Upload your Google Forms export",
+              "Adjust the order, breaks and start times",
+              "Add your logos, then print or download",
             ].map((text, i) => (
               <li key={i} className="flex items-center gap-3">
                 <span className="grid size-[26px] shrink-0 place-items-center rounded-full bg-accent-soft text-[13px] font-bold text-accent">
@@ -253,9 +250,7 @@ export function StartStep({ dispatch, onHelp }: { dispatch(a: Action): void; onH
           {FIELDS.map(([label, required]) => (
             <li key={label} className="inline-flex items-center gap-1.5 rounded-full bg-surface px-3 py-1.5 text-sm ring-1 ring-line">
               {label}
-              <span className={cx("text-xs font-semibold", required ? "text-err-fg" : "text-muted")}>
-                {required ? "required" : "optional"}
-              </span>
+              {required && <span className="text-xs font-semibold text-err-fg">required</span>}
             </li>
           ))}
         </ul>
@@ -266,7 +261,7 @@ export function StartStep({ dispatch, onHelp }: { dispatch(a: Action): void; onH
           aria-label="Example export"
           className="overflow-x-auto rounded-xl bg-surface ring-1 ring-line focus-visible:outline-2 focus-visible:outline-offset-2"
         >
-          <table className="w-full text-sm whitespace-nowrap tabular-nums" aria-describedby="example-note">
+          <table className="w-full text-sm whitespace-nowrap tabular-nums">
             <thead className="border-b border-line text-xs font-semibold tracking-wide text-muted uppercase">
               <tr>
                 {EXAMPLE_HEADERS.map((h) => (
@@ -289,9 +284,6 @@ export function StartStep({ dispatch, onHelp }: { dispatch(a: Action): void; onH
             </tbody>
           </table>
         </div>
-        <p id="example-note" className="text-xs text-muted">
-
-        </p>
       </section>
     </div>
   );

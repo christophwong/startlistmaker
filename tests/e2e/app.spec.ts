@@ -90,7 +90,7 @@ test("demo: sample depth list → finalize → CSV download; PDF is through Prin
   await page.getByRole("dialog", { name: "Try a demo" }).getByRole("button", { name: "Open the demo" }).click();
   await expect(page.getByRole("heading", { name: "Start list" })).toBeVisible();
   await expect(page.getByText(/This is a demo with made-up athletes/)).toBeVisible();
-  await expect(page.getByText(/^\d+ starts · \d+ disciplines · first OT/)).toBeVisible();
+  await expect(page.getByText(/^\d+ starts · \d+ disciplines · OT \d+:\d\d–\d+:\d\d$/)).toBeVisible();
 
   await goToTab(page, "Print & export");
   await expect(page.getByText("Sample Depth Challenge · Day 1")).toBeVisible();
@@ -257,11 +257,11 @@ test("upload goes straight to the start list; an athlete added by hand waits in 
   await page.goto("/");
   await page.getByLabel("Google Forms export file").setInputFiles("tests/fixtures/ecac-depth-day1.csv");
   await expect(page.getByRole("heading", { name: "Start list" })).toBeVisible();
-  await expect(page.getByText(/^18 starts · \d+ disciplines · first OT/)).toBeVisible();
+  await expect(page.getByText(/^18 starts · \d+ disciplines · OT /)).toBeVisible();
   await expect(page.getByText(/^Read 18 rows: 18 athletes/)).toBeVisible();
-  // Depth from the disciplines; the missing emergency-contact question is said once, not on all 18 rows.
+  // Depth from the disciplines. The form has no emergency-contact question, which isn't worth a warning.
   await expect(page.getByText(/18 athletes · Depth \(from /)).toBeVisible();
-  await expect(page.getByText("All athletes: no emergency contact")).toBeVisible();
+  await expect(page.getByText(/^All athletes:/)).toHaveCount(0);
   await expect(page.getByLabel("Event name")).not.toHaveValue("");
 
   // Add an athlete by hand: not on the list until placed.
@@ -277,7 +277,7 @@ test("upload goes straight to the start list; an athlete added by hand waits in 
 
   await page.getByRole("button", { name: "1 not on the list" }).click();
   const tray = page.locator("#not-on-list");
-  await expect(tray.getByText("Ready to go on the list.")).toBeVisible();
+  await expect(tray.getByText("Ready to add.")).toBeVisible();
   await tray.getByRole("button", { name: "Add to list" }).click();
   await expect(page.getByText(/^Test Diver added at #\d+, OT \d+:\d\d\.$/)).toBeVisible();
   await expect(tray).toHaveCount(0);
@@ -342,6 +342,8 @@ test("a row with a problem waits in the tray, and is fixed and added from there"
   await page.goto("/");
   await paste(page, "Name\tGender\tDiscipline\tAnnounced Performance (AP)\nAna Lima\tFemale\tCWT\t30\nBo Chen\tMale\tFIM\t\nCy Park\tMale\tCWT\t25\n");
   await expect(page.getByText(/^2 starts/)).toBeVisible();
+  // What every athlete lacks (the form has no dive-time question) is said once, above the list.
+  await expect(page.getByText(/All athletes: .*dive time is missing/)).toBeVisible();
   const tray = page.locator("#not-on-list");
   await expect(tray.getByRole("heading", { name: "1 athlete isn't on the list yet" })).toBeVisible();
   await expect(tray.getByText(/AP is missing/)).toBeVisible();
@@ -494,7 +496,7 @@ test("logos: header and sponsors on the sheet and in a saved project", async ({ 
   page.once("dialog", (d) => ((message = d.message()), d.dismiss()));
   await page.getByRole("button", { name: "Remove sponsor-b.png" }).click();
   expect(message).toBe(
-    "Remove sponsor-b.png? It comes off every sheet (Athlete, Results). To leave it off only the athlete sheet, untick “On athlete sheet” instead.",
+    "Remove sponsor-b.png from every sheet? To hide it on this one only, untick “On athlete sheet” instead.",
   );
   await expect(sponsors).toHaveCount(2);
   page.once("dialog", (d) => d.accept());
@@ -724,7 +726,7 @@ test("countries show as IOC codes, or full names from More settings, on the list
 test("first dynamic lane: a one-lane dynamic prints in lane 2 on every sheet", async ({ page }) => {
   await page.goto("/#demo-pool");
   if (isMobile(page)) await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await page.getByLabel("Lanes", { exact: true }).fill("1");
+  await page.getByLabel("Dynamic lanes", { exact: true }).fill("1");
   await page.getByText("More settings", { exact: true }).click();
   await page.getByLabel("First dynamic lane").fill("2");
   if (isMobile(page)) await page.keyboard.press("Escape");

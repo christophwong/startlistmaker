@@ -72,8 +72,7 @@ export function ListStep({ state, dispatch, onColumns }: { state: AppState; disp
   const summary = [
     count,
     disciplines > 0 && `${disciplines} discipline${disciplines === 1 ? "" : "s"}`,
-    listed.length > 0 && `first OT ${fmt(listed[0].ot)}`,
-    listed.length > 1 && `last OT ${fmt(listed[listed.length - 1].ot)}`,
+    listed.length > 0 && `OT ${[...new Set([listed[0], listed[listed.length - 1]].map((r) => fmt(r.ot)))].join("–")}`,
   ].filter(Boolean);
 
   const side = (
@@ -158,7 +157,16 @@ export function ListStep({ state, dispatch, onColumns }: { state: AppState; disp
           )}
 
           {state.demo && (
-            <Alert>This is a demo with made-up athletes, so try anything. To use your own file, upload it from the home page (click Start List Maker).</Alert>
+            <Alert className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+              This is a demo with made-up athletes.
+              <button
+                type="button"
+                className="font-semibold text-accent underline-offset-2 hover:underline"
+                onClick={() => dispatch({ type: "step", step: "start" })}
+              >
+                Use your own file
+              </button>
+            </Alert>
           )}
 
           {!missing && <NotOnList waiting={waiting} type={settings.type} day={day} dispatch={dispatch} />}
@@ -204,8 +212,8 @@ export function ListStep({ state, dispatch, onColumns }: { state: AppState; disp
             ) : (
               <p className="text-[13px] text-muted">
                 {wide
-                  ? "Drag a row or use the arrows to move a start. Click an AP to change it, a number to move the start to a position, or ⋯ to add a break after it. Click a column title to sort. Times update as you go."
-                  : "Tap the arrows on a start to move it or add a break after it. Times update as you go."}
+                  ? "Drag a row to move it. Click an AP to change it, or ⋯ to add a break."
+                  : "Tap the arrows on a start to move it or add a break."}
               </p>
             ))}
         </section>

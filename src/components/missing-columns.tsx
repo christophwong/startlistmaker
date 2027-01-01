@@ -32,7 +32,6 @@ export function MissingColumnsCard({ state, dispatch, onColumns }: { state: AppS
     dispatch({ type: "mapping", mapping });
   };
 
-  const what = missing.map((m) => m.label.toLowerCase()).join(", ");
   return (
     <section aria-labelledby="missing-title" className="space-y-4 rounded-xl bg-surface p-5 shadow-[inset_4px_0_0_var(--accent)] ring-1 ring-line">
       <div>
@@ -40,8 +39,7 @@ export function MissingColumnsCard({ state, dispatch, onColumns }: { state: AppS
           {missing.length === 1 ? "Which column has this?" : "Which columns have these?"}
         </h2>
         <p className="mt-1 text-sm text-muted">
-          No column header names the {what}, and no column's answers look like it, so the start list can't be built yet. Pick{" "}
-          {missing.length === 1 ? "it" : "them"} and the list appears here.
+          Not found in your file: {missing.map((m) => m.label).join(", ")}.
         </p>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
@@ -69,7 +67,7 @@ export function MissingColumnsCard({ state, dispatch, onColumns }: { state: AppS
           Build the start list
         </Button>
         <button type="button" onClick={onColumns} className="min-h-10 text-sm font-semibold text-accent hover:underline">
-          Match all the columns instead
+          Match all columns
         </button>
       </div>
     </section>

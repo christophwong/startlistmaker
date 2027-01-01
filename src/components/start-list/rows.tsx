@@ -62,7 +62,7 @@ function ApCell({ start, moved, onEdit }: { start: EngineStartWithAthlete; moved
         onClick={() => setEditing(true)}
         title="Click to change the AP"
         aria-label={`AP ${shown} for ${fullName(start)}, change`}
-        className="-mr-1.5 min-h-8 cursor-text rounded-md px-1.5 font-semibold hover:bg-surface hover:ring-1 hover:ring-line-strong"
+        className="-mr-1.5 min-h-8 cursor-text rounded-md px-1.5 font-semibold whitespace-nowrap hover:bg-surface hover:ring-1 hover:ring-line-strong"
       >
         {shown}
       </button>

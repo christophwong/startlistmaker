@@ -33,11 +33,11 @@ export function ResultsUpload({ state, dispatch }: { state: AppState; dispatch(a
         {results ? (
           <>
             {results.rows.length} result{results.rows.length === 1 ? "" : "s"} from{" "}
-            <span className="font-medium break-words">{results.filename}</span>. You can edit the remarks here. To correct anything
-            else, change the file and upload it again; its remarks then replace the ones you typed.
+            <span className="font-medium break-words">{results.filename}</span>. To correct more than remarks, edit the file and
+            replace it. That also replaces remarks typed here.
           </>
         ) : (
-          "Competition over? Fill in the RP, Result, Remark and Points columns of the CSV or Excel download, then upload it to print the finished results."
+          "Competition over? Download this sheet as CSV or Excel, fill it in, then upload it here."
         )}
       </p>
       {results && <RemarksEditor results={results} dispatch={dispatch} />}
@@ -74,8 +74,7 @@ export function ResultsWarnings({ warnings, unrelated }: { warnings: string[]; u
     <>
       {unrelated && (
         <Alert tone="warning">
-          None of these results match a start on the current start list. Check that the event name, date and location above are
-          the right ones for this file.
+          None of these results match the start list. Check the event name, date and location above.
         </Alert>
       )}
       {warnings.length > 0 && (

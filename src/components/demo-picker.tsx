@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { Modal } from "~/components/modal";
 import { Button, cx } from "~/components/ui";
 import type { SampleKind, SampleStarts } from "~/samples";
@@ -15,7 +15,7 @@ function Choice<T extends string | number>({
   legend: string;
   name: string;
   value: T;
-  options: { value: T; label: string; description: ReactNode }[];
+  options: { value: T; label: string; description?: string }[];
   onChange(v: T): void;
 }) {
   return (
@@ -41,7 +41,7 @@ function Choice<T extends string | number>({
             />
             <span>
               <span className="block text-sm font-medium">{o.label}</span>
-              <span className="block text-xs text-muted">{o.description}</span>
+              {o.description && <span className="block text-xs text-muted">{o.description}</span>}
             </span>
           </label>
         ))}
@@ -68,10 +68,7 @@ export function DemoPicker({
 
   return (
     <Modal open={open} onClose={onClose} title="Try a demo" className="w-[min(34rem,calc(100vw-2rem))]">
-      <p className="text-sm text-ink-2">
-        Opens a finished start list built from made-up athletes, in the same format as a real Google Forms export. Change anything
-        you like.
-      </p>
+      <p className="text-sm text-ink-2">A finished start list with made-up athletes. Change anything you like.</p>
       <Choice<SampleKind>
         legend="Competition"
         name="demo-kind"
@@ -90,12 +87,12 @@ export function DemoPicker({
         options={
           depth
             ? [
-                { value: 1, label: "1 day", description: "One dive per athlete" },
-                { value: 2, label: "2 days", description: "A 2-day form: build Day 1, then switch to Day 2" },
+                { value: 1, label: "1 day" },
+                { value: 2, label: "2 days", description: "A start list for each day" },
               ]
             : [
-                { value: 1, label: "1 start", description: "One start per athlete" },
-                { value: 2, label: "2 starts", description: "A static and a dynamic on the same day" },
+                { value: 1, label: "1 start" },
+                { value: 2, label: "2 starts", description: "A static and a dynamic" },
               ]
         }
       />

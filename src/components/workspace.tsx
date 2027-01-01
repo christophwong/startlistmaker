@@ -62,7 +62,7 @@ export function EventHeader({ state, dispatch }: { state: AppState; dispatch(a: 
       />
       <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
         {state.nameFromFile && event.name && (
-          <span className="rounded-full bg-sunken px-2 py-0.5 text-xs">Name from the file name · click to edit</span>
+          <span className="rounded-full bg-sunken px-2 py-0.5 text-xs">From the file name</span>
         )}
         <input
           type="date"
@@ -80,10 +80,8 @@ export function EventHeader({ state, dispatch }: { state: AppState; dispatch(a: 
           onChange={(e) => set({ location: e.target.value })}
           className={cx(quiet, "w-44", !event.location && missing)}
         />
-        <span>
-          {state.settings.type === "POOL" ? "Pool" : "Depth"}
-          {state.twoDay && ` · Day ${state.day} of 2`}
-        </span>
+        {/* With a file, the import bar says it, and the day tabs name the day. */}
+        {!state.source && <span>{state.settings.type === "POOL" ? "Pool" : "Depth"}</span>}
       </div>
     </div>
   );

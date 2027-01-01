@@ -163,7 +163,6 @@ describe("parseRows", () => {
       emergencyPhone: "(206) 555-0102",
       starts: [{ discipline: "CWTB", ap: 34, pb: null }],
     });
-    expect(byRow[4].warnings).toContain("No emergency contact.");
     expect(byRow[5].errors).toEqual([
       "Start 1: STA is a pool discipline, not allowed in a depth competition.",
     ]);
@@ -232,7 +231,8 @@ describe("real two-day depth form", () => {
       const parsed = parseRows(rows, autoMap(headers), { type: "DEPTH", maxStarts: 1 });
       expect(parsed.flatMap((p) => p.errors)).toEqual([]);
       expect(parsed.filter((p) => p.draft)).toHaveLength(18);
-      expect(parsed[0].warnings).toContain("No emergency contact.");
+      // The app doesn't use the contact, so leaving it out isn't a warning.
+      expect(parsed.flatMap((p) => p.warnings).filter((w) => /emergency/i.test(w))).toEqual([]);
     }
   });
 });
@@ -244,7 +244,7 @@ describe("errors vs warnings", () => {
   it("gender and dive time are warnings, the row still imports", () => {
     const p = parse(["Ana Lima", "", "CWT", "30", ""]);
     expect(p.errors).toEqual([]);
-    expect(p.warnings).toEqual(["Gender is missing.", "No emergency contact.", "Start 1: dive time is missing."]);
+    expect(p.warnings).toEqual(["Gender is missing.", "Start 1: dive time is missing."]);
     expect(p.draft).toMatchObject({ gender: null, starts: [{ ap: 30, diveTimeSec: null }] });
 
     const bad = parse(["Ana Lima", "Robot", "CWT", "30", "soon"]);
@@ -262,14 +262,14 @@ describe("errors vs warnings", () => {
   it("warnings every athlete shares are found once; row-specific ones aren't", () => {
     const parsed = parseRows(
       [
-        ["Ana Lima", "F", "CWT", "30", "1:00"],
-        ["Bo Chen", "", "FIM", "40", "1:30"],
+        ["Ana Lima", "F", "CWT", "30", ""],
+        ["Bo Chen", "", "FIM", "40", ""],
         ["Cy Diaz", "M", "CWT", "", "1:00"], // an error row doesn't count
       ],
       autoMap(headers),
       { type: "DEPTH", maxStarts: 1 },
     );
-    expect(commonWarnings(parsed)).toEqual(["No emergency contact."]);
+    expect(commonWarnings(parsed)).toEqual(["Start 1: dive time is missing."]);
     expect(commonWarnings(parsed.slice(0, 1))).toEqual([]); // one athlete: nothing to fold
   });
 });

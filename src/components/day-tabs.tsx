@@ -75,7 +75,7 @@ export function DayTabs({ tabs, value, onChange }: { tabs: DayTab[]; value: Day;
               <span aria-hidden className={cx("size-3 shrink-0 rounded-full", tone[t.day].dot)} />
               <span className="min-w-0">
                 <span className="block font-semibold">Day {t.day}</span>
-                <span className="block truncate text-xs text-muted">
+                <span className="block text-xs text-muted">
                   {[`${t.starts} start${t.starts === 1 ? "" : "s"}`, t.date].filter(Boolean).join(" · ")}
                 </span>
               </span>

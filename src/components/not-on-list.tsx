@@ -105,7 +105,7 @@ export function NotOnList({
               <span className="min-w-0">
                 <span className="font-semibold">{name || "No name"}</span> <span className="text-[13px] text-muted">{meta}</span>
                 <span className={cx("block text-[13px]", w.ready ? "text-ok-fg" : "text-err-fg")}>
-                  {w.ready ? "Ready to go on the list." : Object.values(check.errors).join(" ")}
+                  {w.ready ? "Ready to add." : Object.values(check.errors).join(" ")}
                 </span>
               </span>
               <span className="hidden flex-1 sm:block" />
