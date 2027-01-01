@@ -1,6 +1,6 @@
 # Checks every push and pull request; deploys main to GitHub Pages.
-# Deploying is skipped while the repository is private (Pages on the free
-# plan needs a public repo), so it starts once the repo is made public.
+# Deploys whether the repository is public or private. Pages from a private
+# repo needs GitHub Pro: on the free plan GitHub unpublishes the site.
 # Actions are pinned to commit SHAs (Dependabot keeps them current).
 #
 # Release freeze: set the repository variable DEPLOY_FROZEN to "true"
@@ -40,13 +40,13 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && !github.event.repository.private && (vars.DEPLOY_FROZEN != 'true' || github.event_name == 'workflow_dispatch')
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && (vars.DEPLOY_FROZEN != 'true' || github.event_name == 'workflow_dispatch')
         with:
           path: dist
 
   deploy:
     needs: check
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && !github.event.repository.private && (vars.DEPLOY_FROZEN != 'true' || github.event_name == 'workflow_dispatch')
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && (vars.DEPLOY_FROZEN != 'true' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     permissions:
       pages: write
