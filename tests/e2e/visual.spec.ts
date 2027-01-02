@@ -52,7 +52,14 @@ async function openResults(page: Page) {
 }
 
 const screens: { name: string; open: (page: Page) => Promise<void> }[] = [
-  { name: "home", open: (page) => page.goto("/").then(() => undefined) },
+  {
+    name: "home",
+    open: async (page) => {
+      await page.goto("/");
+      // Nothing is drawn until the language has loaded.
+      await expect(page.getByRole("heading", { name: tr("home.title") })).toBeVisible();
+    },
+  },
   {
     name: "start-list",
     open: async (page) => {
