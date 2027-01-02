@@ -19,6 +19,8 @@ for (const theme of ["light", "dark"] as const) {
     const found: string[] = [];
 
     await page.goto("/");
+    // Nothing is drawn until the language has loaded.
+    await expect(page.getByRole("heading", { name: tr("home.title") })).toBeVisible();
     found.push(...(await violations(page, "home")));
 
     await page.goto("/#demo");
