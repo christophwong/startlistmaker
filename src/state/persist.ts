@@ -1,4 +1,5 @@
 import * as z from "zod/mini";
+import { LANGUAGE_KEY } from "~/i18n/languages";
 import { msg, UserError } from "~/i18n/message";
 import { DEPTH_DISCIPLINES, POOL_DISCIPLINES } from "~/lib/disciplines";
 import { emptyCrew, MAX_NAME } from "~/lib/export/crew";
@@ -355,7 +356,7 @@ export function saveState(state: AppState, remember: boolean) {
 export function clearStorage() {
   for (const kind of ["session", "local"] as const) {
     try {
-      for (const key of [STATE_KEY, LOGOS_KEY, REMEMBER_KEY, THEME_KEY]) storage(kind)?.removeItem(key);
+      for (const key of [STATE_KEY, LOGOS_KEY, REMEMBER_KEY, THEME_KEY, LANGUAGE_KEY]) storage(kind)?.removeItem(key);
     } catch {
       // ignore
     }

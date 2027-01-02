@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { LANGUAGES, matchLanguage } from "~/i18n/languages";
 import { isText, parseMessage, pseudoMessages } from "../pseudo";
 
 // The types make sure every key used in the code exists. These tests cover what
@@ -116,6 +117,24 @@ describe("messages", () => {
     expect(Object.keys(messages).sort()).toEqual(Object.keys(en).sort());
     const wrong = Object.keys(en).filter((k) => needs(messages[k]).join() !== needs(en[k]).join());
     expect(wrong).toEqual([]);
+  });
+});
+
+describe("languages", () => {
+  it("has a file for each language, and no others", () => {
+    expect(LANGUAGES.map((l) => `${l.id}.json`).sort()).toEqual([...languages].sort());
+  });
+
+  it("follows the browser's first language the app has", () => {
+    expect(matchLanguage(["de-AT", "en"])).toBe("de");
+    expect(matchLanguage(["en-GB", "de"])).toBe("en");
+    expect(matchLanguage(["fr-FR", "de"])).toBe("de");
+    expect(matchLanguage(["fr-FR"])).toBe("en");
+    expect(matchLanguage([])).toBe("en");
+  });
+
+  it("has the title of index.html, which shows until the app is loaded", () => {
+    expect(fs.readFileSync("index.html", "utf8")).toContain(`<title>${en["app.title"]}</title>`);
   });
 });
 

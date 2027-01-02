@@ -17,6 +17,21 @@ describe("normalizeDiscipline", () => {
     ["constant weight bi-fins", "DEPTH", "CWTB"],
     ["cwt-bi", "DEPTH", "CWTB"],
     ["Free Immersion", "DEPTH", "FIM"],
+    // As on aida-deutschland.de, with and without the code
+    ["Statik", "POOL", "STA"],
+    ["Statisches Apnoetauchen", "POOL", "STA"],
+    ["Dynamik", "POOL", "DYN"],
+    ["Dynamik mit Stereoflosse (DYNB)", "POOL", "DYNB"],
+    ["Dynamik mit Stereoflosse", "POOL", "DYNB"],
+    ["Dynamik ohne Flossen", "POOL", "DNF"],
+    ["DYN-B", "POOL", "DYNB"],
+    ["Tieftauchen", "DEPTH", "CWT"],
+    ["Tieftauchen mit Stereoflossen", "DEPTH", "CWTB"],
+    ["CWT-B", "DEPTH", "CWTB"],
+    ["CWT Bi-Fins", "DEPTH", "CWTB"],
+    ["Tieftauchen ohne Flossen", "DEPTH", "CNF"],
+    ["Tieftauchen durch Herabziehen am Seil", "DEPTH", "FIM"],
+    ["Ohne Flossen", "DEPTH", "CNF"],
   ] as const)("%s (%s) → %s", (raw, type, expected) => {
     expect(normalizeDiscipline(raw, type)).toBe(expected);
   });
@@ -25,11 +40,12 @@ describe("normalizeDiscipline", () => {
     expect(normalizeDiscipline("", "POOL")).toBeNull();
     expect(normalizeDiscipline("None", "POOL")).toBeNull();
     expect(normalizeDiscipline("Skandalopetra", "DEPTH")).toBeNull();
+    expect(normalizeDiscipline("Tieftauchen mit variablem Gewicht", "DEPTH")).toBeNull();
   });
 });
 
 describe("isNoStart", () => {
-  it.each(["None", "n/a", "NA", "-", "N/A - Only doing one start", "n/a (one start only)", "Only one start", "just doing one start"])(
+  it.each(["None", "n/a", "NA", "-", "N/A - Only doing one start", "n/a (one start only)", "Only one start", "just doing one start", "Nein", "keine", "Kein zweiter Start", "Nur ein Start"])(
     "%j is no start",
     (raw) => expect(isNoStart(raw)).toBe(true),
   );

@@ -1,6 +1,7 @@
 import { IntlMessageFormat } from "intl-messageformat";
-import { createElement, Fragment, type ReactNode } from "react";
+import { createElement, Fragment, useSyncExternalStore, type ReactNode } from "react";
 import en from "./en.json";
+import { LANGUAGES, rememberLanguage, type Language } from "./languages";
 import type { MessageKey, Msg, Value, Values } from "./message";
 
 /**
@@ -13,17 +14,55 @@ import type { MessageKey, Msg, Value, Values } from "./message";
  * the sheets stay English (lib/export).
  */
 
+type Messages = Record<MessageKey, string>;
+
+/** Every language but English is its own file, loaded from our own origin when it's chosen. */
+const LOADERS: Record<Exclude<Language, "en">, () => Promise<{ default: Messages }>> = {
+  de: () => import("./de.json"),
+};
+
+let language: Language = "en";
+let messages: Messages = en;
+/** The last one asked for, so a slow file can't undo a later choice. */
+let wanted: Language = "en";
+const listeners = new Set<() => void>();
+
 /** For dates and numbers in the app's own text. */
-export const LOCALE = "en-US";
-const messages: Record<MessageKey, string> = en;
+export const locale = (): string => LANGUAGES.find((l) => l.id === language)!.locale;
 
 const formats = new Map<MessageKey, IntlMessageFormat>();
 
 function formatOf(key: MessageKey): IntlMessageFormat {
   let f = formats.get(key);
-  if (!f) formats.set(key, (f = new IntlMessageFormat(messages[key], LOCALE)));
+  if (!f) formats.set(key, (f = new IntlMessageFormat(messages[key], locale())));
   return f;
 }
+
+/**
+ * Loads a language and redraws the app in it. Rejects when its file can't be
+ * loaded; the old one stays. `save` only when it's picked in the header, so a
+ * visit that never picks one keeps following the browser.
+ */
+export async function setLanguage(next: Language, save = false): Promise<void> {
+  wanted = next;
+  const loaded = next === "en" ? en : (await LOADERS[next]()).default;
+  if (wanted !== next) return;
+  language = next;
+  messages = loaded;
+  formats.clear();
+  document.documentElement.lang = next;
+  document.title = t("app.title");
+  if (save) rememberLanguage(next);
+  listeners.forEach((redraw) => redraw());
+}
+
+const subscribe = (redraw: () => void) => {
+  listeners.add(redraw);
+  return () => listeners.delete(redraw);
+};
+
+/** The app's language. App uses it, so a change redraws every `t()` under it (nothing there is memo()ed). */
+export const useLanguage = (): Language => useSyncExternalStore(subscribe, () => language);
 
 /** A bold part, link or button: gets the text between its tags. */
 type Tag = (text: ReactNode) => ReactNode;

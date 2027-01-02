@@ -61,8 +61,9 @@ export function suggestEventName(filename: string): string {
     // " - Form Responses 1", " - DAY 1": the sheet's name, added by Sheets.
     .split(/\s+-\s+/)[0]
     .replace(/_/g, " ")
-    .replace(/\(responses?\)/gi, " ")
+    .replace(/\((responses?|antworten)\)/gi, " ")
     .replace(/\b(athletes?|announcements?|responses?|sign[\s-]?ups?|registrations?|entry|entries|form)\b/gi, " ")
+    .replace(/\b(formularantworten|antworten|(wettkampf)?anmeldung(en)?|registrierung|formular)\b/gi, " ")
     // Leading dates and day numbers: "7 5 & 7 6", "11/01", "2026-09-06".
     .replace(/^[\s\d/.&,-]+(?=\D)/, "")
     .replace(/\s+/g, " ")

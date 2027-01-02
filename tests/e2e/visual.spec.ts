@@ -3,7 +3,8 @@
 // The overflow check fails on anything that pokes out past the right edge of the viewport,
 // so cut-off and overflowing UI is caught without anyone looking at the images.
 // `npm run shots:pseudo` runs it on a build in a made-up language (tests/pseudo.ts), where it also
-// fails on text that isn't in src/i18n/. So find things with tr(), not their English text.
+// fails on text that isn't in src/i18n/. `npm run shots:de` runs it in German. So find things with tr(),
+// not their English text.
 import fs from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { PSEUDO, tr } from "./language";
@@ -128,6 +129,16 @@ const screens: { name: string; open: (page: Page) => Promise<void> }[] = [
     },
   },
   {
+    name: "language",
+    open: async (page) => {
+      await page.goto("/#demo");
+      await expect(startList(page)).toBeVisible();
+      const button = isPhone(page) ? tr("header.menu") : new RegExp(`^${tr("header.language")}`);
+      await page.getByRole("button", { name: button }).click();
+      await expect(page.getByRole("button", { name: "Deutsch" })).toBeVisible();
+    },
+  },
+  {
     name: "help",
     open: async (page) => {
       await page.goto("/#demo");
@@ -166,7 +177,7 @@ async function overflowing(page: Page) {
 
 // English that's right in any language: the brand, the sheets' own words, and what's in the
 // files (names, countries, disciplines, headers).
-const BRAND = ["Start List Maker", "Christoph Wong", "help@startlistmaker.online"];
+const BRAND = ["Start List Maker", "Christoph Wong", "help@startlistmaker.online", "EN", "English", "Deutsch"];
 const SHEET = ["Time", "OT", "WT", "Check-in", "DISP", "Result", "Remark", "1:30 PM"];
 const FILES = ["sample-depth-2day.csv", "sample-pool.csv", "Cove-Classic-results.csv", "Dive Time", "PB", "CWTB", "DYNB"];
 const cells = [RESULTS, ...["depth-2day", "pool"].map((n) => fs.readFileSync(`src/samples/${n}.csv`, "utf8"))].flatMap((f) => f.split(/[,\n"]+/));
@@ -178,6 +189,9 @@ const DATA = [...new Set([...BRAND, ...SHEET, ...FILES, ...PROBLEMS.flat(), ...c
 /** Country codes and disciplines. */
 const CODE = /\b[A-Z]{3}\b/g;
 const DATE = /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun), [A-Z][a-z]{2} \d+, \d{4}\b/g;
+
+/** The build in Help: a date and a commit, whose hash can have letters side by side. */
+const BUILD = /\d{4}-\d{2}-\d{2} · [0-9a-f]{7,}/g;
 
 /** English left on the screen in a pseudo-language build: text that isn't in src/i18n/. */
 async function untranslated(page: Page) {
@@ -194,9 +208,18 @@ async function untranslated(page: Page) {
     }
     return out;
   });
-  const left = (s: string) => [DATE, ...DATA, CODE].reduce((rest, known) => rest.replace(known, ""), s);
+  const left = (s: string) => [BUILD, DATE, ...DATA, CODE].reduce((rest, known) => rest.replace(known, ""), s);
   return [...new Set(texts)].filter((s) => /[A-Za-z]{2}/.test(left(s)));
 }
+
+// The narrowest width with the desktop header, which has the least room for longer languages.
+test("the desktop header fits a tablet", async ({ page }, info) => {
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await page.goto("/#demo");
+  await expect(startList(page)).toBeVisible();
+  await page.screenshot({ path: `tmp/shots/${info.project.name}/tablet-light.png` });
+  expect(await overflowing(page)).toEqual([]);
+});
 
 for (const theme of ["light", "dark"] as const) {
   for (const screen of screens) {

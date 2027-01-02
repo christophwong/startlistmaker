@@ -18,6 +18,8 @@ export function parseDuration(input: string | number | null | undefined): number
 
   s = s.replace(/[’′]/g, "'").replace(/[″"]/g, "");
   s = s.replace(/'/g, ":").replace(/:$/, "");
+  // German: a decimal comma ("4,5"), and "4:30 min" or "4:30 Minuten".
+  s = s.replace(/^(\d+),(\d+)/, "$1.$2").replace(/^(\d+:\d{2})\s*(?:min\.?|minuten|minutes)$/, "$1");
 
   let m = s.match(/^(\d+):(\d{1,2}):(\d{1,2})$/);
   if (m) {
@@ -40,7 +42,7 @@ export function parseDuration(input: string | number | null | undefined): number
   }
 
   m = s.match(
-    /^(?:(\d+(?:\.\d+)?)\s*(?:m|min|mins|minutes?))?\s*(?:(\d+)\s*(?:s|sec|secs|seconds?))?$/,
+    /^(?:(\d+(?:\.\d+)?)\s*(?:m|min|mins|minutes?|minuten?))?\s*(?:(\d+)\s*(?:s|sec|secs|seconds?|sek|sekunden?))?$/,
   );
   if (m && (m[1] || m[2])) {
     return Math.round(Number(m[1] ?? 0) * 60) + Number(m[2] ?? 0);

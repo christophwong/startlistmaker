@@ -92,6 +92,12 @@ function BlockOrder({
 const MORE_FIELDS = ["staIntervalMin", "staLanes", "firstLane", "staFirstLane", "roundToMin", "minRecoveryMin", "roundBreakMin"];
 
 /**
+ * Two fields side by side that share rows for label, input and hint, so the
+ * inputs line up when only one label wraps, as they do in German.
+ */
+const PAIR = "grid grid-cols-2 gap-x-3 [&>div]:row-span-3 [&>div]:grid [&>div]:grid-rows-subgrid [&_label]:self-end";
+
+/**
  * The Schedule card: the settings people change most (first OT, zones,
  * spacing, order, half-time break), then "More settings" for the rest.
  * Timing applies as it's typed; order settings wait for Re-sort list, which
@@ -149,7 +155,7 @@ export function ScheduleCard({
   return (
     <SideCard title={t("settings.title")}>
       <form ref={form} onSubmit={submit} onChange={changed} className="space-y-4">
-        <div className="grid grid-cols-2 gap-3">
+        <div className={PAIR}>
           <Field label={t("settings.firstOt")} name="startTime" type="time" defaultValue={toTimeInput(values.startTime)} error={error("startTime")} />
           <Field
             label={t(pool ? "settings.dynamicLanes" : "settings.zones")}
@@ -172,7 +178,7 @@ export function ScheduleCard({
             { value: "DIVE_TIME", label: t("settings.spacingDiveTime") },
           ]}
         />
-        <div className="grid grid-cols-2 gap-3">
+        <div className={PAIR}>
           <Field
             label={t(spacing === "DIVE_TIME" ? "settings.intervalNoTime" : "settings.interval")}
             name="intervalMin"
@@ -196,7 +202,7 @@ export function ScheduleCard({
             hidden("bufferMin")
           )}
         </div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className={PAIR}>
           <SelectField label={t("settings.sortBy")} name="sortBy" defaultValue={values.sortBy}>
             {(["AP", "PB", "DIVE_TIME", "NAME", "REGISTRATION"] as const).map((v) => (
               <option key={v} value={v}>
@@ -232,7 +238,7 @@ export function ScheduleCard({
           </summary>
           <div className="space-y-4 border-t border-line p-3">
             {pool ? (
-              <div className="grid grid-cols-2 gap-3">
+              <div className={PAIR}>
                 <Field
                   label={t(spacing === "DIVE_TIME" ? "settings.staIntervalNoTime" : "settings.staInterval")}
                   name="staIntervalMin"
@@ -249,7 +255,7 @@ export function ScheduleCard({
                 {hidden("staLanes")}
               </>
             )}
-            <div className="grid grid-cols-2 gap-3">
+            <div className={PAIR}>
               <Field
                 label={t(pool ? "settings.firstLane" : "settings.firstZone")}
                 name="firstLane"
@@ -306,7 +312,7 @@ export function ScheduleCard({
                     { value: "SORTED", label: t("settings.round2Sorted") },
                   ]}
                 />
-                <div className="grid grid-cols-2 gap-3">
+                <div className={PAIR}>
                   <Field
                     label={t("settings.roundBreak")}
                     name="roundBreakMin"

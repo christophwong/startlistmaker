@@ -2,14 +2,15 @@ import { lazy, Suspense, useCallback, useEffect, useReducer, useRef, useState } 
 import { CONTACT_EMAIL, contactUrl } from "~/app-info";
 import { DAY_PANEL_ID, DayTabs, dayTabId } from "~/components/day-tabs";
 import { HelpDialog } from "~/components/help";
-import { ChevronIcon, HelpIcon, LockIcon, MoonIcon, MoreIcon, SunIcon, TrashIcon } from "~/components/icons";
+import { ChevronIcon, GlobeIcon, HelpIcon, LockIcon, MoonIcon, MoreIcon, SunIcon, TrashIcon } from "~/components/icons";
+import { LanguageList } from "~/components/language-menu";
 import { NOT_ON_LIST_ID } from "~/components/not-on-list";
 import { Popover } from "~/components/popover";
 import { LogoMark, PrivacyText } from "~/components/shell";
 import { Toast } from "~/components/toast";
 import { Button, buttonClass, cx } from "~/components/ui";
 import { EventHeader, ImportBar, WorkspaceTabs } from "~/components/workspace";
-import { LOCALE, t } from "~/i18n";
+import { locale, t, useLanguage } from "~/i18n";
 import type { MessageKey } from "~/i18n/message";
 import { loadSample, type SampleKind } from "~/samples";
 import { clearStorage, downloadProject, getRemember, openingState, saveLogos, saveState, setRemember } from "~/state/persist";
@@ -37,6 +38,7 @@ export default function App() {
   const [state, dispatch] = useReducer(reducer, initialState, openingState);
   const [remember, setRememberState] = useState(getRemember);
   const [theme, setTheme] = useState(getTheme);
+  const language = useLanguage();
   const [help, setHelp] = useState(false);
   const [columns, setColumns] = useState(false);
   // A column matched by its values is pointed out until Columns has been opened once for this file.
@@ -166,7 +168,7 @@ export default function App() {
             <span className="truncate text-lg font-semibold tracking-tight">Start List Maker</span>
           </button>
 
-          <div className="hidden items-center gap-1 text-sm whitespace-nowrap sm:flex">
+          <div className="hidden items-center gap-1 text-sm whitespace-nowrap lg:flex">
             <Popover
               className="mr-2 inline-flex min-h-8 items-center gap-1.5 rounded-full bg-ok-bg px-3 text-xs font-medium text-ok-fg ring-1 ring-inset ring-ok-line"
               label={
@@ -181,6 +183,18 @@ export default function App() {
             <button type="button" onClick={toggleTheme} aria-label={themeLabel} title={themeLabel} className={iconButton}>
               <ThemeIcon />
             </button>
+            <Popover
+              ariaLabel={`${t("header.language")}: ${language.toUpperCase()}`}
+              className={buttonClass("ghost", "sm")}
+              panelClassName="w-44!"
+              label={
+                <>
+                  <GlobeIcon /> {language.toUpperCase()}
+                </>
+              }
+            >
+              {(close) => <LanguageList onPicked={close} />}
+            </Popover>
             <Button variant="ghost" size="sm" onClick={() => setHelp(true)} aria-haspopup="dialog">
               {t("header.help")}
             </Button>
@@ -204,7 +218,7 @@ export default function App() {
             )}
           </div>
 
-          <div className="flex items-center gap-1 sm:hidden">
+          <div className="flex items-center gap-1 lg:hidden">
             <Popover
               ariaLabel={t("header.localOnlyLabel")}
               className={cx(iconButton, "text-ok-fg")}
@@ -234,6 +248,12 @@ export default function App() {
                   >
                     <ThemeIcon /> {themeLabel}
                   </button>
+                  <div className={cx("border-t border-line-soft pt-2", hasData && "border-b pb-1")}>
+                    <p className="flex items-center gap-2 px-2 pb-1 text-xs font-semibold text-muted">
+                      <GlobeIcon /> {t("header.language")}
+                    </p>
+                    <LanguageList onPicked={close} />
+                  </div>
                   {hasData && (
                     <button
                       type="button"
@@ -286,7 +306,7 @@ export default function App() {
             onChange={(day) => dispatch({ type: "day", day })}
             tabs={([1, 2] as const).map((day) => {
               const date = dayList(state, day)?.date;
-              return { day, date: date ? formatEventDate(date, LOCALE) : "", starts: startsOf({ ...state, day }).length };
+              return { day, date: date ? formatEventDate(date, locale()) : "", starts: startsOf({ ...state, day }).length };
             })}
           />
         )}

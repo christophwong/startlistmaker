@@ -51,6 +51,23 @@ describe("classifyHeader", () => {
     ["Personal Best Date", null],
     ["Conditions of Personal Best", null],
     ["Dicipline | Day 1", null], // typos are fixed in the form, not guessed
+    ["Zeitstempel", null],
+    ["E-Mail-Adresse", "email"],
+    ["Vorname", "firstName"],
+    ["Nachname", "lastName"],
+    ["Vor- und Nachname", "fullName"],
+    ["Name des Vereins", null],
+    ["Geschlecht", "gender"],
+    ["Nationalität", "country"],
+    ["Notfallkontakt (Name und Telefon)", "emergencyName"],
+    ["Notfallnummer", "emergencyPhone"],
+    ["Start 1 - Disziplin", "s1Discipline"],
+    ["Zweiter Start: Disziplin", "s2Discipline"],
+    ["Angekündigte Leistung (AP)", "s1Ap"],
+    ["Tag 2 – angesagte Tiefe (m)", "s2Ap"],
+    ["Persönliche Bestleistung", "s1Pb"],
+    ["Datum der Bestleistung", null],
+    ["2. Start - Tauchzeit (mm:ss)", "s2DiveTime"],
   ])("%s → %s", (header, expected) => {
     expect(classifyHeader(header)).toBe(expected);
   });
@@ -76,6 +93,16 @@ describe("autoMap", () => {
     });
     expect(numbersDays(headers)).toBe(true);
     expect(numbersDays(fixture("google-form-pool.csv").headers)).toBe(false);
+  });
+
+  it("maps and reads a German two-day form", () => {
+    const headers = ["Zeitstempel", "Name", "Geschlecht", "Land", "Disziplin | Tag 1", "Bestleistung (m)", "Tag 1 – angesagte Tiefe (m)", "Disziplin | Tag 2", "Tag 2 – angesagte Tiefe (m)"];
+    const mapping = autoMap(headers);
+    expect(mapping).toEqual({ fullName: 1, gender: 2, country: 3, s1Discipline: 4, s1Pb: 5, s1Ap: 6, s2Discipline: 7, s2Ap: 8 });
+    expect(numbersDays(headers)).toBe(true);
+    const [row] = parseRows([["", "Jörg Weiß", "männlich", "Österreich", "Tieftauchen mit Stereoflossen", "41,5", "40 Meter", "nein", ""]], mapping, { type: "DEPTH", maxStarts: 2 });
+    expect(row.errors).toEqual([]);
+    expect(row.draft).toMatchObject({ firstName: "Jörg", lastName: "Weiß", gender: "M", starts: [{ startNumber: 1, discipline: "CWTB", ap: 40, pb: 42 }] });
   });
 
   it("maps a single-day tab as one start, even when it is Day 2", () => {
@@ -343,6 +370,7 @@ describe("workbooks", () => {
 describe("parseGender", () => {
   it.each([
     ["Male", "M"], ["m", "M"], ["Woman", "F"], ["F", "F"],
+    ["männlich", "M"], ["w", "F"], ["Weiblich", "F"], ["divers", "X"], ["keine Angabe", "X"],
     ["X", "X"], ["Other", "X"], ["Unspecified", "X"], ["non-binary", "X"], ["Prefer not to say", "X"], ["robot", null],
   ])("%s → %s", (raw, expected) => expect(parseGender(raw)).toBe(expected));
 });

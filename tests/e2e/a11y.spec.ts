@@ -1,9 +1,11 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { tr } from "./language";
 
 /**
  * axe-core (WCAG 2.1 A and AA) on each screen, in both themes. axe runs inside
- * the page, so it makes no requests of its own.
+ * the page, so it makes no requests of its own. `npm run shots:de` runs it in
+ * German too, so find things with tr().
  */
 
 async function violations(page: Page, screen: string) {
@@ -20,30 +22,37 @@ for (const theme of ["light", "dark"] as const) {
     found.push(...(await violations(page, "home")));
 
     await page.goto("/#demo");
-    await expect(page.getByRole("heading", { name: "Start list" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: tr("list.title") })).toBeVisible();
     await expect(page.locator("html")).toHaveClass(theme === "dark" ? /dark/ : /^(?!.*dark)/);
     found.push(...(await violations(page, "start list")));
 
-    for (const name of ["Athletes", "Print & export"] as const) {
-      await page.getByRole("navigation", { name: "Workspace" }).getByRole("button", { name, exact: true }).click();
+    for (const name of [tr("tabs.athletes"), tr("tabs.print")]) {
+      await page.getByRole("navigation", { name: tr("tabs.label") }).getByRole("button", { name, exact: true }).click();
       await expect(page.getByRole("heading", { name })).toBeVisible();
       found.push(...(await violations(page, name)));
     }
 
     // The Results sheet with its upload, then with results on it.
-    await page.getByText("Results", { exact: true }).click();
+    await page.getByText(tr("print.sheetName", { sheet: "RESULTS" }), { exact: true }).click();
     const csv = "Diver Name,Discipline,AP,RP,Card\nAna Reef,FIM,20,,WHITE\nBo Kelp,CWT,30,31,WHITE";
-    await page.getByLabel("Upload filled-in results").setInputFiles({ name: "r.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+    await page.getByLabel(tr("results.upload")).setInputFiles({ name: "r.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
     await expect(page.locator(".print-area")).toContainText("31 m");
     found.push(...(await violations(page, "results")));
-    await page.getByRole("button", { name: "Edit remarks", exact: true }).click();
-    await page.getByText("Common codes", { exact: true }).click();
+    await page.getByRole("button", { name: tr("remarks.edit"), exact: true }).click();
+    await page.getByText(tr("remarks.codes"), { exact: true }).click();
     found.push(...(await violations(page, "remarks")));
-    await page.getByRole("button", { name: "Done" }).click();
+    await page.getByRole("button", { name: tr("common.done") }).click();
 
-    if ((page.viewportSize()?.width ?? 1280) < 768) await page.getByRole("button", { name: "Menu" }).click();
-    await page.getByRole("button", { name: "Help" }).click();
-    await expect(page.getByRole("dialog", { name: "Help" })).toBeVisible();
+    // The languages are in the menu on a phone, and have their own on a desktop.
+    const phone = (page.viewportSize()?.width ?? 1280) < 768;
+    const menu = page.getByRole("button", { name: phone ? tr("header.menu") : new RegExp(`^${tr("header.language")}`) });
+    await menu.click();
+    await expect(page.getByRole("button", { name: "Deutsch" })).toBeVisible();
+    found.push(...(await violations(page, "languages")));
+    if (!phone) await menu.click();
+
+    await page.getByRole("button", { name: tr("header.help") }).click();
+    await expect(page.getByRole("dialog", { name: tr("help.title") })).toBeVisible();
     found.push(...(await violations(page, "help")));
 
     expect(found).toEqual([]);

@@ -1,4 +1,6 @@
 {
+  "app.title": "Start List Maker · Freediving start lists",
+
   "common.listSeparator": ", ",
   "common.cancel": "Cancel",
   "common.close": "Close {title}",
@@ -52,6 +54,8 @@
 
   "header.help": "Help",
   "header.menu": "Menu",
+  "header.language": "Language",
+  "header.languageError": "Could not load the language. Check your connection and try again.",
   "header.localOnly": "Local only",
   "header.localOnlyLabel": "Local only: athlete data stays in this browser",
   "header.lightMode": "Switch to light mode",

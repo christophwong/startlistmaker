@@ -90,6 +90,7 @@ describe("suggestEventName", () => {
     ["11/01 ECAC Athlete Announcement Form (Responses).xlsx", "ECAC"],
     ["Spring Pool Classic Sign-up.csv", "Spring Pool Classic"],
     ["Form Responses 1.csv", ""],
+    ["Anmeldung Berliner Apnoe-Cup (Antworten) - Formularantworten 1.csv", "Berliner Apnoe-Cup"],
     ["pasted", "pasted"],
   ])("%s → %s", (file, name) => {
     expect(suggestEventName(file)).toBe(name);

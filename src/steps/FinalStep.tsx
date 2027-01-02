@@ -208,9 +208,9 @@ export function FinalStep({ state, dispatch }: { state: AppState; dispatch(a: Ac
           </SideCard>
         </aside>
 
-        {/* The preview is also what gets printed: a white page in both themes. */}
+        {/* The preview is also what gets printed: a white page in both themes, in English in every language. */}
         <div className="min-w-0 overflow-x-auto rounded-xl bg-sunken p-1.5 ring-1 ring-line sm:p-6 print:overflow-visible print:rounded-none print:bg-transparent print:p-0 print:ring-0">
-          <div className="print-area mx-auto rounded-lg bg-white p-3 shadow-md sm:rounded-none sm:p-8 print:p-0 print:shadow-none">
+          <div lang="en" className="print-area mx-auto rounded-lg bg-white p-3 shadow-md sm:rounded-none sm:p-8 print:p-0 print:shadow-none">
             <PrintSheet
               {...event}
               type={type}

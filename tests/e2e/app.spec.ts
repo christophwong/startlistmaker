@@ -854,3 +854,38 @@ test("header: the privacy note and session menu open and close", async ({ page }
   await expect(page.getByLabel("Remember on this device")).toBeHidden();
   if (!isMobile(page)) await expect(page.getByRole("button", { name: "Saved on this device" })).toBeVisible();
 });
+
+test.describe("in a German browser", () => {
+  test.use({ locale: "de-AT" });
+
+  test("language: follows the browser, changes without losing work, and is remembered; the sheet stays English", async ({ page }) => {
+    await page.goto("/#demo");
+    const html = page.locator("html");
+    await expect(page.getByRole("heading", { name: "Startliste" })).toBeVisible();
+    await expect(html).toHaveAttribute("lang", "de");
+    await expect(page).toHaveTitle(/Startlisten/);
+    // Nothing is stored until a language is picked.
+    expect(await page.evaluate(() => localStorage.getItem("startlistmaker.language"))).toBeNull();
+
+    await page.getByRole("navigation", { name: "Arbeitsbereich" }).getByRole("button", { name: "Druck & Export" }).click();
+    const sheet = page.locator(".print-area");
+    await expect(sheet).toHaveAttribute("lang", "en");
+    await expect(sheet).toContainText("Depth competition");
+    await expect(sheet).toContainText("Sep 5, 2026");
+    await page.getByLabel("Name des Wettkampfs").fill("Attersee Open");
+
+    const pick = async (menu: RegExp, language: string) => {
+      await page.getByRole("button", { name: isMobile(page) ? /^Men[uü]$/ : menu }).click();
+      await page.getByRole("button", { name: language }).click();
+    };
+    await pick(/^Sprache/, "English");
+    await expect(page.getByRole("heading", { name: "Print & export" })).toBeVisible();
+    await expect(html).toHaveAttribute("lang", "en");
+    await expect(page.getByLabel("Event name")).toHaveValue("Attersee Open");
+
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Print & export" })).toBeVisible();
+    await pick(/^Language/, "Deutsch");
+    await expect(page.getByRole("heading", { name: "Druck & Export" })).toBeVisible();
+  });
+});

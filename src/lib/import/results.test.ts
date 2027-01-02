@@ -39,6 +39,15 @@ describe("findResults", () => {
     expect(r.warnings).toEqual([]);
   });
 
+  it("reads a CSV saved by a German Excel: semicolons, Windows-1252, decimal commas, no contact details", async () => {
+    const csv = "Name;Land;Disziplin;AP;RP;Karte;Bemerkungen;Punkte;Telefonnummer\r\nJörg Weiß;Österreich;DNF;50;68,5;weiß;ok;34,25;0171 2345678\r\n";
+    const bytes = Uint8Array.from(csv, (c) => c.charCodeAt(0));
+    const r = await readResults(new File([bytes], "Ergebnisse.csv"));
+    expect(r.columns.map((c) => c.header)).toEqual(["Name", "Land", "Disziplin", "AP", "RP", "Karte", "Bemerkungen", "Punkte"]);
+    expect(r.rows).toEqual([["Jörg Weiß", "Österreich", "DNF", "50", "68.5 m", "WHITE", "ok", "34,25"]]);
+    expect(r.warnings).toEqual([]);
+  });
+
   it("times typed as h:mm:ss, or given as text, read the same", () => {
     const sta = (ap: unknown, rp: unknown) => ["A B", "F", "CAN", "STA", ap, rp, "WHITE", "", ""];
     expect(cells([sta(typed(0, 1, 0), typed(0, 2, 59)), sta("1:45", "5'22")]).map((r) => r.slice(4, 6))).toEqual([

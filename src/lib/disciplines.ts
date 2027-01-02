@@ -40,29 +40,31 @@ export function normalizeDiscipline(
   if (!raw) return null;
   const s = raw.toUpperCase();
 
-  const code = s.match(/\b(DYNB|DYN-?BI|DNF|DYN|STA|CWTB|CWT-?BI|CWT|CNF|FIM)\b/);
-  if (code) {
-    const c = code[1].replace("-", "");
-    if (c === "DYNBI") return "DYNB";
-    if (c === "CWTBI") return "CWTB";
-    return c as Discipline;
-  }
+  // Bi-fins first: "DYNB", "DYN-B" (AIDA Deutschland), "DYN-BI", "DYN Bi-Fins".
+  const bi = s.match(/\b(DYN|CWT)[- ]?B(?:I(?:[- ]?FINS?)?)?\b/);
+  if (bi) return `${bi[1] as "DYN" | "CWT"}B`;
+  const code = s.match(/\b(DNF|DYN|STA|CWT|CNF|FIM)\b/);
+  if (code) return code[1] as Discipline;
 
+  // German names as AIDA Deutschland writes them: "Dynamik mit Stereoflosse", "Tieftauchen ohne Flossen".
   const t = s.toLowerCase().replace(/[^a-z]+/g, " ");
-  const bifins = /\bbi ?fins?\b|\bbifin/.test(t);
-  const nofins = /\bno ?fins?\b|\bnofins?\b|\bwithout fins\b/.test(t);
+  const bifins = /\bbi ?fins?\b|\bbifin|\bstereoflossen?\b/.test(t);
+  const nofins = /\bno ?fins?\b|\bnofins?\b|\bwithout fins\b|\bohne flossen\b/.test(t);
 
-  if (/\bstatic\b/.test(t)) return "STA";
-  if (/\bfree ?immersion\b/.test(t)) return "FIM";
-  if (/\bdynamic\b/.test(t)) return nofins ? "DNF" : bifins ? "DYNB" : "DYN";
-  if (/\bconstant\b/.test(t)) return nofins ? "CNF" : bifins ? "CWTB" : "CWT";
+  // Variable weight isn't a competition discipline.
+  if (/\bvariab/.test(t)) return null;
+  if (/\bstati(c|k)\b|\bstatisch/.test(t)) return "STA";
+  if (/\bfree ?immersion\b|\bherabziehen\b/.test(t)) return "FIM";
+  if (/\bdynami(c|k)\b|\bdynamisch|\bstreckentauchen\b/.test(t)) return nofins ? "DNF" : bifins ? "DYNB" : "DYN";
+  if (/\bconstant\b|\bkonstant|\btieftauchen\b/.test(t)) return nofins ? "CNF" : bifins ? "CWTB" : "CWT";
   if (nofins) return type === "POOL" ? "DNF" : "CNF";
   if (bifins) return type === "POOL" ? "DYNB" : "CWTB";
-  if (/\bmono ?fin\b|\bwith fins\b/.test(t)) return type === "POOL" ? "DYN" : "CWT";
+  if (/\bmono ?fin\b|\bwith fins\b|\bmonoflosse\b|\bmit flossen?\b/.test(t)) return type === "POOL" ? "DYN" : "CWT";
   return null;
 }
 
-const NO_START = /^(none|no|n\/?a|-+|no second start|just one|only one|0)$|^(n\/?a|none)\b|^(just|only) (doing )?one start\b/i;
+const NO_START =
+  /^(none|no|n\/?a|-+|no second start|just one|only one|0|nein|keine?[rn]?|keine?n? (zweite[rn]?|2\.) start)$|^(n\/?a|none)\b|^(just|only) (doing )?one start\b|^nur (ein|einen|1) start\b/i;
 
 /** "N/A - Only doing one start", "none", "-": the athlete has no such start. */
 export const isNoStart = (raw: string) => NO_START.test(raw.trim());

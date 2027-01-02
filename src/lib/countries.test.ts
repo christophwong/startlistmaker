@@ -21,6 +21,13 @@ describe("countryCode", () => {
     expect(countryCode("PHL")).toBe("PHI");
   });
 
+  it("knows German names, and shows them in English", () => {
+    expect(["Deutschland", "deutsch", "Österreich", "Oesterreich", "Schweiz", "Weißrussland", "Südkorea", "Großbritannien"].map(countryCode)).toEqual([
+      "GER", "GER", "AUT", "AUT", "SUI", "BLR", "KOR", "GBR",
+    ]);
+    expect(formatCountry("Österreich", "NAME")).toBe("Austria");
+  });
+
   it("returns null for what it doesn't know", () => {
     expect(countryCode("Tahiti")).toBeNull();
     expect(countryCode("")).toBeNull();

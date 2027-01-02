@@ -236,6 +236,34 @@ const AFRICA: Record<string, string[]> = {
   ZIM: ["Zimbabwe"],
 };
 
+/** German names, where they aren't the English ones. Only read, never shown: sheets are in English. */
+const GERMAN: Record<string, string[]> = {
+  ALB: ["Albanien"], ARM: ["Armenien"], AZE: ["Aserbaidschan"],
+  AUT: ["Österreich", "Oesterreich", "österreichisch", "Österreicher", "Österreicherin", "AT"],
+  BEL: ["Belgien"], BIH: ["Bosnien und Herzegowina", "Bosnien"], BLR: ["Belarus", "Weißrussland", "Weissrussland"],
+  BUL: ["Bulgarien"], CRO: ["Kroatien"], CYP: ["Zypern"], CZE: ["Tschechien", "Tschechische Republik"], DEN: ["Dänemark"],
+  ESP: ["Spanien"], EST: ["Estland"], FIN: ["Finnland"], FRA: ["Frankreich"],
+  GBR: ["Großbritannien", "Grossbritannien", "Vereinigtes Königreich", "Schottland", "Nordirland"], GEO: ["Georgien"],
+  GER: ["Bundesrepublik Deutschland", "deutsch", "Deutsche", "Deutscher", "DE", "BRD"], GRE: ["Griechenland"], HUN: ["Ungarn"],
+  IRL: ["Irland"], ISL: ["Island"], ITA: ["Italien"], LAT: ["Lettland"], LTU: ["Litauen"], LUX: ["Luxemburg"],
+  MDA: ["Moldau", "Moldawien"], MKD: ["Nordmazedonien", "Mazedonien"], NED: ["Niederlande", "Die Niederlande"], NOR: ["Norwegen"],
+  POL: ["Polen"], ROU: ["Rumänien"], RUS: ["Russland", "Russische Föderation", "Rußland"], SLO: ["Slowenien"], SRB: ["Serbien"],
+  SUI: ["Die Schweiz", "schweizerisch", "Schweizer", "Schweizerin", "CH"], SVK: ["Slowakei"], SWE: ["Schweden"], TUR: ["Türkei"],
+  ARG: ["Argentinien"], BOL: ["Bolivien"], BRA: ["Brasilien"], CAN: ["Kanada"], COL: ["Kolumbien"], CUB: ["Kuba"],
+  DOM: ["Dominikanische Republik"], JAM: ["Jamaika"], MEX: ["Mexiko"], TTO: ["Trinidad und Tobago"],
+  USA: ["Vereinigte Staaten", "Vereinigte Staaten von Amerika", "Amerika"],
+  BAN: ["Bangladesch"], CAM: ["Kambodscha"], HKG: ["Hongkong"], INA: ["Indonesien"], IND: ["Indien"], IRQ: ["Irak"],
+  JOR: ["Jordanien"], KAZ: ["Kasachstan"], KGZ: ["Kirgisistan"], KOR: ["Südkorea", "Republik Korea"], KSA: ["Saudi-Arabien"],
+  LBN: ["Libanon"], MDV: ["Malediven"], MGL: ["Mongolei"], PHI: ["Philippinen"], PLE: ["Palästina"], PRK: ["Nordkorea"],
+  QAT: ["Katar"], SGP: ["Singapur"], SYR: ["Syrien"], TJK: ["Tadschikistan"], UAE: ["Vereinigte Arabische Emirate", "VAE"],
+  UZB: ["Usbekistan"], YEM: ["Jemen"],
+  AUS: ["Australien"], FIJ: ["Fidschi"], NZL: ["Neuseeland"], PNG: ["Papua-Neuguinea"],
+  ALG: ["Algerien"], BOT: ["Botsuana"], CIV: ["Elfenbeinküste"], CMR: ["Kamerun"], CHA: ["Tschad"], CPV: ["Kap Verde"],
+  DJI: ["Dschibuti"], EGY: ["Ägypten", "Aegypten"], ETH: ["Äthiopien"], GAB: ["Gabun"], KEN: ["Kenia"], LBA: ["Libyen"],
+  MAD: ["Madagaskar"], MAR: ["Marokko"], MOZ: ["Mosambik"], MTN: ["Mauretanien"], RSA: ["Südafrika"], RWA: ["Ruanda"],
+  SEY: ["Seychellen"], TAN: ["Tansania"], TUN: ["Tunesien"], ZAM: ["Sambia"], ZIM: ["Simbabwe"],
+};
+
 const ALIASES = new Map<string, string>();
 /** Code → the name shown in "Full name" mode: each entry's first name. */
 const NAMES = new Map<string, string>();
@@ -246,6 +274,7 @@ for (const table of [EUROPE, AMERICAS, ASIA, OCEANIA, AFRICA]) {
     for (const name of names) ALIASES.set(normalize(name), code);
   }
 }
+for (const [code, names] of Object.entries(GERMAN)) for (const name of names) ALIASES.set(normalize(name), code);
 
 function normalize(value: string): string {
   return value

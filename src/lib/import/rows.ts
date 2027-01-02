@@ -60,9 +60,9 @@ export interface ImportContext {
 
 export function parseGender(raw: string): Gender | null {
   const s = raw.trim().toLowerCase();
-  if (/^(m|male|man|men|masculin[oe]?)$/.test(s)) return "M";
-  if (/^(f|female|woman|women|feminin[oe]?)$/.test(s)) return "F";
-  if (/^(x|other|unspecified|non-?binary|nb|diverse|prefer not to say)$/.test(s)) return "X";
+  if (/^(m|male|man|men|masculin[oe]?|männlich|maennlich|mann|männer|herr|herren)$/.test(s)) return "M";
+  if (/^(f|female|woman|women|feminin[oe]?|w|weiblich|frau|frauen|dame|damen)$/.test(s)) return "F";
+  if (/^(x|other|unspecified|non-?binary|nb|diverse|prefer not to say|d|divers|nicht-?binär|keine angabe)$/.test(s)) return "X";
   return null;
 }
 

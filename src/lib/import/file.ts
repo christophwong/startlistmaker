@@ -104,6 +104,16 @@ export function parsePasted(text: string): SheetTable {
   return toTable(result.data);
 }
 
+/** Google exports UTF-8, but Excel in Western Europe saves CSV as Windows-1252, where "ü" isn't valid UTF-8. */
+async function readText(file: File): Promise<string> {
+  const bytes = await file.arrayBuffer();
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder("windows-1252").decode(bytes);
+  }
+}
+
 /**
  * Reads an uploaded file in the browser; nothing is sent anywhere. CSV gives
  * one table, XLSX every sheet (the Excel reader is loaded only when needed).
@@ -124,7 +134,7 @@ export async function readSpreadsheet(file: File): Promise<SheetTable | Workbook
   }
   if (name.endsWith(".xls")) throw new SpreadsheetError(msg("file.oldExcel"));
   if (name.endsWith(".tsv") || name.endsWith(".csv") || file.type.includes("csv")) {
-    const text = await file.text();
+    const text = await readText(file);
     // Text files never contain NUL; a binary file renamed .csv does.
     if (text.includes("\0")) throw new SpreadsheetError(msg("file.notFormsExport"));
     return name.endsWith(".tsv") ? parsePasted(text) : parseCsv(text);

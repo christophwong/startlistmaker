@@ -40,17 +40,26 @@ export function fieldName(key: FieldKey, byDay: boolean): Msg {
   return msg(`field.${start[2] as StartField}`, { where: slotName(start[1] === "2" ? 2 : 1, byDay) });
 }
 
+/** Lowercase words without accents: "Persönliche Bestleistung (m)" → "personliche bestleistung m". */
 const norm = (h: string) =>
   h
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .replace(/[^a-z0-9#]+/g, " ")
     .trim();
 
-/** "Start 2", "Day 2", "Second dive" → 2. Also used for the day picker. */
+/**
+ * "Start 2", "Day 2", "Second dive" → 2. Also used for the day picker.
+ * Headers are matched in English and German ("Tag 2", "2. Tauchgang", "Zweiter Start"),
+ * whatever the app's language: the form's may be another.
+ */
 export function startNumberOf(header: string): 1 | 2 | null {
   const h = norm(header);
   if (/\b(start|dive|attempt|discipline|day)\s*(no|number|#)?\s*(2|two)\b|\b(2nd|second)\b/.test(h)) return 2;
+  if (/\b(tag|tauchgang|versuch|disziplin)\s*(nr|nummer|#)?\s*2\b|\b2 (start|tag|tauchgang|versuch|disziplin)\b|\bzweite[nrs]?\b/.test(h)) return 2;
   if (/\b(start|dive|attempt|discipline|day)\s*(no|number|#)?\s*(1|one)\b|\b(1st|first)\s+(start|dive|attempt|discipline|day)\b/.test(h)) return 1;
+  if (/\b(tag|tauchgang|versuch|disziplin)\s*(nr|nummer|#)?\s*1\b|\b(1|erste[nrs]?) (start|tag|tauchgang|versuch|disziplin)\b/.test(h)) return 1;
   return null;
 }
 
@@ -59,16 +68,17 @@ type PersonField = Exclude<FieldKey, `s${1 | 2}${StartField}`>;
 
 /** The field a header names, with start fields left unnumbered. */
 function headerField(h: string): PersonField | StartField | null {
-  if (!h || /^timestamp$|\bsubmitted\b/.test(h)) return null;
+  if (!h || /^(timestamp|zeitstempel)$|\bsubmitted\b/.test(h)) return null;
 
-  if (/\bemergency\b|\bice\b/.test(h)) {
-    return !/\bname\b/.test(h) && /\b(phone|number|tel|telephone|mobile|cell)\b/.test(h)
+  if (/\bemergency\b|\bice\b|\bnotfall/.test(h)) {
+    return !/\bname\b/.test(h) && /\b(phone|number|tel|telephone|mobile|cell)\b|telefon|handy|mobil|nummer/.test(h)
       ? "emergencyPhone"
       : "emergencyName";
   }
 
   // "Personal Best Date", "Conditions of Personal Best": not the PB itself.
   if (/\b(date|conditions?|location|where|notes?)\b/.test(h)) return null;
+  if (/\b(datum|bedingungen|ort|wo|notiz(en)?|[ab][en]merkung(en)?)\b/.test(h)) return null;
 
   if (/\bpb\b|personal best|\bpersonal record\b/.test(h)) return "Pb";
   if (/\bap\b|\bannounce(d|ment)?\b/.test(h)) return "Ap";
@@ -80,7 +90,22 @@ function headerField(h: string): PersonField | StartField | null {
   if (/\be ?mail\b/.test(h)) return "email";
   if (/\bgender\b|\bsex\b/.test(h)) return "gender";
   if (/\bcountry\b|\bnationality\b|\bnation\b/.test(h)) return "country";
-  if (/\bname\b/.test(h) && !/\b(club|team|coach|instructor)\b/.test(h)) return "fullName";
+  if (/\bname\b/.test(h) && !/\b(club|team|coach|instructor|vereins?|trainers?|tauchschule)\b/.test(h)) return "fullName";
+  return germanField(h);
+}
+
+/** The same for German headers. `h` has no accents: "nationalitat". */
+function germanField(h: string): PersonField | StartField | null {
+  if (/\bbest(leistung|zeit|weite|tiefe)\b/.test(h)) return "Pb";
+  if (/\b(an(gekundigt|gesagt)\w*|ansage|ankundigung)\b/.test(h)) return "Ap";
+  if (/\bdisziplin(en)?\b/.test(h)) return "Discipline";
+  if (/\b(tauchzeit|tauchdauer|dauer|zeit)\b/.test(h)) return "DiveTime";
+
+  if (/\bvor(name)? (und )?(nach|familien|zu)name\b/.test(h)) return "fullName";
+  if (/\bvorname\b/.test(h)) return "firstName";
+  if (/\b(nach|familien|zu)name\b/.test(h)) return "lastName";
+  if (/\bgeschlecht\b/.test(h)) return "gender";
+  if (/\b(land|herkunftsland|nationalitat|staatsangehorigkeit|staatsburgerschaft)\b/.test(h)) return "country";
   return null;
 }
 
@@ -116,12 +141,13 @@ export type ResultField =
 export function resultField(header: string): ResultField | null {
   const h = norm(header);
   if (/^timestamp$|\b(phone|mobile|telephone|birth|dob|medical|address)\b/.test(h)) return "private";
+  if (/^zeitstempel$|telefon|\bhandy|\bmobilnummer\b|\bgeburt|\b(anschrift|adresse)\b|\bmedizin/.test(h)) return "private";
   if (/^rp\b|^reali[sz]ed performance\b/.test(h)) return "rp";
-  if (/^(card|card colou?r|result)$/.test(h)) return "card";
-  if (/^(notes?|remarks?|comments?|penalty|penalties)$/.test(h)) return "notes";
-  if (/^(points?|pts|score)$/.test(h)) return "points";
-  if (/^(rank|ranking|place)$/.test(h)) return "rank";
-  if (/^(dive )?time$/.test(h)) return "time";
+  if (/^(card|card colou?r|result|karte)$/.test(h)) return "card";
+  if (/^(notes?|remarks?|comments?|penalty|penalties|[ab][en]merkung(en)?)$/.test(h)) return "notes";
+  if (/^(points?|pts|score|punkte)$/.test(h)) return "points";
+  if (/^(rank|ranking|place|rang|platz|platzierung)$/.test(h)) return "rank";
+  if (/^(dive )?time$|^(tauch)?zeit$/.test(h)) return "time";
   if (h === "disc" || h === "disp") return "discipline";
   const field = headerField(h);
   switch (field) {
@@ -202,7 +228,7 @@ export const hasStart2 = (mapping: Mapping) =>
  * True when the form numbers its sections by day (one start list per day),
  * otherwise the starts are two starts on one day.
  */
-export const numbersDays = (headers: string[]): boolean => headers.some((h) => /\bday\s*(1|2|one|two)\b/i.test(h));
+export const numbersDays = (headers: string[]): boolean => headers.some((h) => /\bday\s*(1|2|one|two)\b|\btag\s*[12]\b|\b[12]\.\s*tag\b/i.test(h));
 
 /** Keeps one start's columns as start 1, for importing one day of a two-day form. */
 export function selectStart(mapping: Mapping, n: 1 | 2): Mapping {

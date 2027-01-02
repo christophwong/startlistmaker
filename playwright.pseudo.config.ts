@@ -13,6 +13,8 @@ process.env.PSEUDO = "1";
 export default defineConfig({
   ...base,
   testMatch: "visual.spec.ts",
+  // Not the shared test-results/, which every run empties first.
+  outputDir: "tmp/test-results-pseudo",
   use: { ...base.use, baseURL: `http://localhost:${PORT}` },
   projects: base.projects?.map((p) => ({ ...p, name: `pseudo-${p.name}` })),
   webServer: {

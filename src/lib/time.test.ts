@@ -18,6 +18,10 @@ describe("parseDuration", () => {
     ["1.45", 105],
     ["1.5", 90],
     [6.5, 390],
+    ["4,5", 270],
+    ["4,30", 270],
+    ["4:30 min", 270],
+    ["4 Minuten 30 Sekunden", 270],
   ])("%s → %i s", (input, expected) => {
     expect(parseDuration(input)).toBe(expected);
   });

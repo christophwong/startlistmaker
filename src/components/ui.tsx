@@ -149,7 +149,7 @@ export function RadioGroup({
   );
 }
 
-/** Radio buttons drawn as a segmented control (two or three short choices). */
+/** Radio buttons drawn as a segmented control (two to four short choices). */
 export function Segmented({
   label,
   hideLabel,
@@ -169,14 +169,19 @@ export function Segmented({
   defaultValue?: string;
   onChange?: (value: string) => void;
 }) {
+  const tight = options.length > 3;
   return (
     <fieldset>
       <legend className={hideLabel ? "sr-only" : "mb-1 text-sm font-medium"}>{label}</legend>
-      <div className="grid auto-cols-fr grid-flow-col gap-1 rounded-[9px] bg-sunken p-1">
+      {/* Four choices share the width by the length of their text, as equal parts are too narrow for the longest. */}
+      <div className={cx("gap-1 rounded-[9px] bg-sunken p-1", tight ? "flex" : "grid auto-cols-fr grid-flow-col")}>
         {options.map((o) => (
           <label
             key={o.value}
-            className="flex min-h-9 cursor-pointer items-center justify-center rounded-md px-2 text-center text-sm text-ink-2 has-checked:bg-surface has-checked:font-semibold has-checked:text-ink has-checked:shadow-sm has-focus-visible:outline-2 has-focus-visible:outline-accent"
+            className={cx(
+              "flex min-h-9 cursor-pointer items-center justify-center rounded-md text-center text-ink-2 has-checked:bg-surface has-checked:font-semibold has-checked:text-ink has-checked:shadow-sm has-focus-visible:outline-2 has-focus-visible:outline-accent",
+              tight ? "flex-auto px-1 text-[13px]" : "px-2 text-sm",
+            )}
           >
             <input
               type="radio"

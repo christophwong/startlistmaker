@@ -45,9 +45,9 @@ export const MAX_RESULT_WARNINGS = 100;
 const NO_PERFORMANCE = /^(dns|dnf|dnq|dq|dsq|n\/?a|[-–—]+)$/i;
 
 const CARDS: [RegExp, string][] = [
-  [/^(white|w)( card)?$/i, "WHITE"],
-  [/^(yellow|y)( card)?$/i, "YELLOW"],
-  [/^(red|r)( card)?$/i, "RED"],
+  [/^(white|w)( card)?$|^wei(ß|ss)(e karte)?$/i, "WHITE"],
+  [/^(yellow|y)( card)?$|^gelb(e karte)?$/i, "YELLOW"],
+  [/^(red|r)( card)?$|^rot(e karte)?$/i, "RED"],
 ];
 const card = (raw: string) => CARDS.find(([re]) => re.test(raw))?.[1] ?? raw;
 

@@ -133,7 +133,7 @@ export function ListStep({ state, dispatch, onColumns }: { state: AppState; disp
 
           {!missing && !wide && (
             <div className="flex gap-2">
-              <label className="flex min-h-11 flex-1 items-center gap-1.5 rounded-lg bg-surface px-2.5 text-sm text-muted ring-1 ring-line-strong">
+              <label className="flex min-h-11 min-w-0 flex-1 items-center gap-1.5 rounded-lg bg-surface px-2.5 text-sm text-muted ring-1 ring-line-strong">
                 {t("list.sort")}
                 <select
                   value={sorted.column ?? ""}
