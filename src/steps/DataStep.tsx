@@ -6,6 +6,7 @@ import { rich, t } from "~/i18n";
 import { msgId, type Msg } from "~/i18n/message";
 import { slotName } from "~/lib/import/columns";
 import { disciplinesFor, isTimedDiscipline, normalizeDiscipline, type CompetitionType } from "~/lib/disciplines";
+import { displayName } from "~/lib/names";
 import { checkRows, onList, type CellKey, type RegRow, type RegStart, type RowCheck } from "~/lib/registrations";
 import type { Action, AppState } from "~/state/store";
 
@@ -120,7 +121,7 @@ function StartCells({
 }) {
   const s = row.starts[n - 1];
   const k = (f: keyof RegStart) => `s${n}.${f}` as CellKey;
-  const name = `${row.firstName} ${row.lastName}`.trim() || t("athletes.newAthlete");
+  const name = displayName(row) || t("athletes.newAthlete");
   const timed = isTimedDiscipline(normalizeDiscipline(s.discipline, type) ?? "");
   const unit = t("athletes.unit", { unit: timed ? "time" : "meters" });
   // Removed on its own from the start list: kept, muted, until it's put back (see Notes).
@@ -348,7 +349,7 @@ export function DataStep({ state, dispatch }: { state: AppState; dispatch(a: Act
           <tbody>
             {shown.map((r) => {
               const check = checks.get(r.id)!;
-              const name = `${r.firstName} ${r.lastName}`.trim() || t("athletes.newAthlete");
+              const name = displayName(r) || t("athletes.newAthlete");
               return (
                 <tr key={r.id} data-row={r.id} className={cx((!onList(r, day) || check.notEntered) && "text-muted")}>
                   <td className={cx(grid, "sticky left-0 z-10 w-10 max-w-10 min-w-10 bg-sunken text-center text-xs text-muted tabular-nums")}>

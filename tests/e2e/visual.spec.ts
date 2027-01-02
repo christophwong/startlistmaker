@@ -3,8 +3,8 @@
 // The overflow check fails on anything that pokes out past the right edge of the viewport,
 // so cut-off and overflowing UI is caught without anyone looking at the images.
 // `npm run shots:pseudo` runs it on a build in a made-up language (tests/pseudo.ts), where it also
-// fails on text that isn't in src/i18n/. `npm run shots:de` runs it in German. So find things with tr(),
-// not their English text.
+// fails on text that isn't in src/i18n/. `npm run shots:de` and `shots:zh` run it in German and Chinese.
+// So find things with tr(), not their English text.
 import fs from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { PSEUDO, tr } from "./language";

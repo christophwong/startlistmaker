@@ -1,5 +1,6 @@
 import Papa from "papaparse";
 import { formatPerformance, type CompetitionType } from "../disciplines";
+import { displayName } from "../names";
 import type { EngineStartWithAthlete, ScheduledRow } from "../startlist/types";
 import { formatClock, formatDuration, type TimeFormat } from "../time";
 import { crewAt, emptyCrew, lanesInUse, unusedZones, type Crew } from "./crew";
@@ -90,7 +91,7 @@ function columns(o: ExportOptions, rows: ScheduledRow[]): Column[] {
   const judge: Column = Object.values(crew.zone).some((z) => z.judge)
     ? { id: "judge", header: "Judge", cell: (r) => names(r).judge }
     : { id: "judge", header: "Judge" };
-  const name: Column = { id: "name", header: "Diver Name", cell: (r) => `${r.start.firstName} ${r.start.lastName}`.trim() };
+  const name: Column = { id: "name", header: "Diver Name", cell: (r) => displayName(r.start) };
   const gender = (header: string): Column => ({ id: "gender", header, cell: (r) => r.start.gender ?? "" });
   const country: Column = { id: "country", header: "Country", cell: (r) => r.start.country };
   const discipline = (header: string): Column => ({ id: "discipline", header, cell: (r) => r.start.discipline });

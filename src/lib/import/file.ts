@@ -110,8 +110,30 @@ async function readText(file: File): Promise<string> {
   try {
     return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
   } catch {
-    return new TextDecoder("windows-1252").decode(bytes);
+    return new TextDecoder(isBig5(new Uint8Array(bytes)) ? "big5" : "windows-1252").decode(bytes);
   }
+}
+
+/**
+ * Whether text that isn't UTF-8 is Big5 (a Hong Kong or Taiwan Excel's CSV)
+ * rather than Windows-1252. "ü" and a letter after it are also valid Big5, so
+ * it looks at the bytes: common characters start with A4–C6, where 1252 has
+ * few letters, and their second byte is often above 7F too, which two accented
+ * letters in a row would need.
+ */
+function isBig5(bytes: Uint8Array): boolean {
+  let pairs = 0;
+  let common = 0;
+  let high = 0;
+  for (let i = 0; i < bytes.length; i++) {
+    if (bytes[i] < 0x80) continue;
+    const [lead, trail] = [bytes[i], bytes[++i] ?? 0];
+    if (lead < 0x81 || lead > 0xfe || !((trail >= 0x40 && trail <= 0x7e) || (trail >= 0xa1 && trail <= 0xfe))) return false;
+    pairs++;
+    if (lead >= 0xa1 && lead <= 0xc6) common++;
+    if (trail >= 0xa1) high++;
+  }
+  return common / pairs > 0.7 && high / pairs > 0.25;
 }
 
 /**

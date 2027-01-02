@@ -1,4 +1,5 @@
 import { msg, type Msg } from "~/i18n/message";
+import { displayName } from "../names";
 import { formatClock, type TimeFormat } from "../time";
 import type { EngineStart, ScheduledRow, ScheduledStart, StartListSettings } from "./types";
 
@@ -8,8 +9,6 @@ export interface Issue {
   msg: Msg;
   startIds: string[];
 }
-
-const fullName = (s: EngineStart) => `${s.firstName} ${s.lastName}`;
 
 export function validateStartList(
   rows: ScheduledRow[],
@@ -36,14 +35,14 @@ export function validateStartList(
         issues.push({
           severity: "error",
           code: "SAME_GROUP",
-          msg: msg("issue.sameGroup", { name: fullName(a.start), ot: formatClock(a.ot, timeFormat) }),
+          msg: msg("issue.sameGroup", { name: displayName(a.start), ot: formatClock(a.ot, timeFormat) }),
           startIds: ids,
         });
       } else if (b.ot - a.ot < settings.minRecoveryMin) {
         issues.push({
           severity: "warning",
           code: "RECOVERY",
-          msg: msg("issue.recovery", { name: fullName(a.start), minutes: b.ot - a.ot, minimum: settings.minRecoveryMin }),
+          msg: msg("issue.recovery", { name: displayName(a.start), minutes: b.ot - a.ot, minimum: settings.minRecoveryMin }),
           startIds: ids,
         });
       }

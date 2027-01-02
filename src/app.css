@@ -113,8 +113,9 @@ html.dark {
 }
 
 @theme {
-  /* System fonts only: no third-party font requests. */
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* System fonts only: no third-party font requests. The Hong Kong ones come after the Latin ones and draw
+     Chinese names in any language, which could otherwise get Japanese or Simplified shapes. */
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "PingFang HK", "Noto Sans HK", "Noto Sans CJK HK", "Microsoft JhengHei UI", "Microsoft JhengHei", sans-serif;
 
   --color-page: var(--page);
   --color-surface: var(--surface);
@@ -182,6 +183,12 @@ html.dark {
   input, select, textarea, button {
     font: inherit;
   }
+}
+
+/* Chinese characters already have even spacing. Outside the layers, so it wins over the tracking-* classes;
+   the sheet is lang="en", so it keeps its own. */
+:lang(zh):is(h1, h2, h3, [class*="tracking-"]) {
+  letter-spacing: normal;
 }
 
 @media print {

@@ -48,6 +48,18 @@ describe("findResults", () => {
     expect(r.warnings).toEqual([]);
   });
 
+  it("reads a CSV saved by a Hong Kong Excel: Big5, Chinese headers and cards, no contact details", async () => {
+    // "姓名,國家,項目,AP,RP,牌,備註,分數,電話" and two rows, in Big5.
+    const hex =
+      "a96da657" + "2c" + "b0eaae61" + "2c" + "b6b5a5d8" + "2c41502c52502c" + "b550" + "2c" + "b3c6b5f9" + "2c" + "a4c0bcc6" + "2c" + "b971b8dc" + "0d0a" +
+      "b3afa46aa4e5" + "2c" + "adbbb4e4" + "2c444e462c35302c3638" + "a6cc" + "2c" + "a5d5b550" + "2c6f6b2c33342c3931323334353637" + "0d0a";
+    const bytes = Uint8Array.from(hex.match(/../g)!, (b) => parseInt(b, 16));
+    const r = await readResults(new File([bytes], "results.csv"));
+    expect(r.columns.map((c) => c.header)).toEqual(["姓名", "國家", "項目", "AP", "RP", "牌", "備註", "分數"]);
+    expect(r.rows).toEqual([["陳大文", "香港", "DNF", "50", "68 m", "WHITE", "ok", "34"]]);
+    expect(r.warnings).toEqual([]);
+  });
+
   it("times typed as h:mm:ss, or given as text, read the same", () => {
     const sta = (ap: unknown, rp: unknown) => ["A B", "F", "CAN", "STA", ap, rp, "WHITE", "", ""];
     expect(cells([sta(typed(0, 1, 0), typed(0, 2, 59)), sta("1:45", "5'22")]).map((r) => r.slice(4, 6))).toEqual([

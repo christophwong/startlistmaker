@@ -9,6 +9,7 @@ import {
   type CompetitionType,
   type Discipline,
 } from "../disciplines";
+import { displayName, splitFullName } from "../names";
 import { parseDuration } from "../time";
 import type { Gender } from "../startlist/types";
 import { slotName, type FieldKey, type Mapping } from "./columns";
@@ -60,6 +61,9 @@ export interface ImportContext {
 
 export function parseGender(raw: string): Gender | null {
   const s = raw.trim().toLowerCase();
+  // Chinese, alone or with English: "男", "女子", "男 Male".
+  if (/[男女]/.test(s)) return !s.includes("女") ? "M" : !s.includes("男") ? "F" : null;
+  if (/^(其他|其它|不願透露|不愿透露|非二元|非二元性別|非二元性别)/.test(s)) return "X";
   if (/^(m|male|man|men|masculin[oe]?|männlich|maennlich|mann|männer|herr|herren)$/.test(s)) return "M";
   if (/^(f|female|woman|women|feminin[oe]?|w|weiblich|frau|frauen|dame|damen)$/.test(s)) return "F";
   if (/^(x|other|unspecified|non-?binary|nb|diverse|prefer not to say|d|divers|nicht-?binär|keine angabe)$/.test(s)) return "X";
@@ -157,9 +161,9 @@ export function parseRow(
   let lastName = fixAllCaps(get("lastName"));
   const fullName = fixAllCaps(get("fullName"));
   if ((!firstName || !lastName) && fullName) {
-    const parts = fullName.split(/\s+/);
-    lastName ||= parts.length > 1 ? parts.pop()! : "";
-    firstName ||= parts.join(" ");
+    const split = splitFullName(fullName);
+    lastName ||= split.lastName;
+    firstName ||= split.firstName;
   }
   if (!firstName && !lastName) errors.push(msg("row.nameMissing"));
   else if (!lastName) warnings.push(msg("row.lastNameMissing"));
@@ -203,8 +207,7 @@ export function parseRow(
 
 type Identity = { firstName: string; lastName: string; email?: string };
 
-export const athleteKey = (d: Identity) =>
-  `${d.firstName} ${d.lastName}`.toLowerCase().replace(/\s+/g, " ").trim();
+export const athleteKey = (d: Identity) => displayName(d).toLowerCase().replace(/\s+/g, " ");
 
 /** Name words without nicknames in parentheses: "Meirong (May) Tan" → [meirong, tan]. */
 const nameWords = (d: Identity) =>

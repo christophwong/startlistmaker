@@ -12,6 +12,7 @@ import {
 } from "./disciplines";
 import { slotName, type FieldKey, type Mapping } from "./import/columns";
 import { athleteKey, parseGender, sameAthlete, type ParsedRow } from "./import/rows";
+import { splitFullName } from "./names";
 import type { EngineStartWithAthlete } from "./startlist/types";
 import { formatDuration, parseDuration } from "./time";
 
@@ -300,9 +301,9 @@ function rawRow(id: string, rowNumber: number, cells: string[], mapping: Mapping
   let lastName = get("lastName");
   const full = get("fullName");
   if ((!firstName || !lastName) && full) {
-    const parts = full.split(/\s+/);
-    lastName ||= parts.length > 1 ? parts.pop()! : "";
-    firstName ||= parts.join(" ");
+    const split = splitFullName(full);
+    lastName ||= split.lastName;
+    firstName ||= split.firstName;
   }
   const start = (n: 1 | 2): RegStart =>
     n > maxStarts

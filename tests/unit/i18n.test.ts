@@ -133,6 +133,12 @@ describe("languages", () => {
     expect(matchLanguage([])).toBe("en");
   });
 
+  it("gives Traditional Chinese readers the Hong Kong text, and passes over Simplified", () => {
+    for (const tag of ["zh-HK", "zh-Hant-HK", "zh-TW", "zh-MO", "zh-Hant", "yue-Hant-HK", "yue"]) expect(matchLanguage([tag, "en"])).toBe("zh-Hant-HK");
+    for (const tag of ["zh-CN", "zh", "zh-Hans-HK", "zh-SG"]) expect(matchLanguage([tag])).toBe("en");
+    expect(matchLanguage(["zh-CN", "de"])).toBe("de");
+  });
+
   it("has the title of index.html, which shows until the app is loaded", () => {
     expect(fs.readFileSync("index.html", "utf8")).toContain(`<title>${en["app.title"]}</title>`);
   });

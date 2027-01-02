@@ -1,5 +1,6 @@
 import { msg, type Msg } from "~/i18n/message";
 import { isTimedDiscipline, normalizeDiscipline, type CompetitionType } from "../disciplines";
+import { displayName } from "../names";
 import { formatDuration, parseDuration } from "../time";
 import { isResultsHeader, resultField, type ResultField } from "./columns";
 import { readSpreadsheet, SpreadsheetError, type SheetTable, type Workbook } from "./file";
@@ -45,9 +46,9 @@ export const MAX_RESULT_WARNINGS = 100;
 const NO_PERFORMANCE = /^(dns|dnf|dnq|dq|dsq|n\/?a|[-–—]+)$/i;
 
 const CARDS: [RegExp, string][] = [
-  [/^(white|w)( card)?$|^wei(ß|ss)(e karte)?$/i, "WHITE"],
-  [/^(yellow|y)( card)?$|^gelb(e karte)?$/i, "YELLOW"],
-  [/^(red|r)( card)?$|^rot(e karte)?$/i, "RED"],
+  [/^(white|w)( card)?$|^wei(ß|ss)(e karte)?$|^白[色卡咭牌]?$/i, "WHITE"],
+  [/^(yellow|y)( card)?$|^gelb(e karte)?$|^[黃黄][色卡咭牌]?$/i, "YELLOW"],
+  [/^(red|r)( card)?$|^rot(e karte)?$|^[紅红][色卡咭牌]?$/i, "RED"],
 ];
 const card = (raw: string) => CARDS.find(([re]) => re.test(raw))?.[1] ?? raw;
 
@@ -79,7 +80,7 @@ function time(raw: string, asMinutes: boolean): string | null {
 
 /** "68 m", "68,5" → "68", "68.5"; null when it isn't a distance. */
 function meters(raw: string): string | null {
-  const m = raw.replace(",", ".").match(/^(\d+(?:\.\d+)?)\s*(?:m|mts?|meters?|metres?)?\.?$/i);
+  const m = raw.replace(",", ".").match(/^(\d+(?:\.\d+)?)\s*(?:m|mts?|meters?|metres?|米|公尺)?\.?$/i);
   return m ? tidy(String(Number(m[1]))) : null;
 }
 
@@ -131,7 +132,7 @@ function readColumns(table: SheetTable): Column[] {
       // First and last name print as one column, as on the start list.
       if (!split || taken.has("name")) return;
       taken.add("name");
-      out.push({ id: "name", header: "Diver Name", field: "name", get: (r) => [r[first], r[last]].filter(Boolean).join(" ") });
+      out.push({ id: "name", header: "Diver Name", field: "name", get: (r) => displayName({ firstName: r[first] ?? "", lastName: r[last] ?? "" }) });
       return;
     }
     const known = field !== null && !taken.has(field);
@@ -270,6 +271,6 @@ export function suggestResultsName(filename: string): string {
   // " (1)": the browser's mark on a second download.
   let base = filename.replace(/\.[a-z0-9]{2,5}$/i, "").replace(/\s*\(\d+\)$/, "");
   if (!/\s/.test(base)) base = base.replace(/[-_]+/g, " ");
-  base = base.replace(/[\s_-]*results?$/i, "").replace(/(^|[\s(])resp(o|on|ons|onse|onses)?\)?$/i, "");
+  base = base.replace(/[\s_-]*(results?|成績|成绩)$/i, "").replace(/(^|[\s(])resp(o|on|ons|onse|onses)?\)?$/i, "");
   return suggestEventName(`${base}.csv`);
 }

@@ -889,3 +889,30 @@ test.describe("in a German browser", () => {
     await expect(page.getByRole("heading", { name: "Druck & Export" })).toBeVisible();
   });
 });
+
+test.describe("in a Hong Kong browser", () => {
+  test.use({ locale: "zh-HK" });
+
+  test("Chinese: a pasted Chinese form builds the list; names keep their order and the sheet stays English", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.locator("html")).toHaveAttribute("lang", "zh-Hant-HK");
+    await page.getByRole("button", { name: "從試算表貼上" }).click();
+    const rows = [
+      ["時間戳記", "姓氏", "名字", "性別", "國家／地區", "項目", "預報成績", "潛水時間"],
+      ["", "陳", "大文", "男", "香港", "恒重深潛 CWT", "40米", "1分30秒"],
+      ["", "Lee", "Ka Yan", "女", "Hong Kong", "Free Immersion (FIM)", "35", "2:00"],
+    ];
+    await page.getByLabel("貼上的儲存格").fill(rows.map((r) => r.join("\t")).join("\n"));
+    await page.getByRole("button", { name: "讀取貼上的資料" }).click();
+    await expect(page.getByRole("heading", { name: "出賽名單" })).toBeVisible();
+    await expect(page.getByText("2 次出賽 · 2 個項目")).toBeVisible();
+
+    await page.getByRole("navigation", { name: "工作區" }).getByRole("button", { name: "列印及匯出" }).click();
+    const sheet = page.locator(".print-area");
+    await expect(sheet).toHaveAttribute("lang", "en");
+    await expect(sheet).toContainText("Diver Name");
+    await expect(sheet.getByRole("row", { name: /陳大文/ })).toContainText("HKG");
+    await expect(sheet.getByRole("row", { name: /陳大文/ })).toContainText("1:30");
+    await expect(sheet.getByRole("row", { name: /Ka Yan Lee/ })).toContainText("FIM");
+  });
+});

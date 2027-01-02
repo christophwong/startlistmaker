@@ -14,6 +14,7 @@
     "shots": "playwright test tests/e2e/visual.spec.ts",
     "shots:pseudo": "playwright test -c playwright.pseudo.config.ts",
     "shots:de": "APP_LANGUAGE=de playwright test -c playwright.language.config.ts",
+    "shots:zh": "APP_LANGUAGE=zh-Hant-HK playwright test -c playwright.language.config.ts",
     "anonymize": "node scripts/anonymize.mjs",
     "record-demo": "node scripts/record-demo.mjs"
   },

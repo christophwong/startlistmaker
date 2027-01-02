@@ -68,6 +68,30 @@ describe("classifyHeader", () => {
     ["Persönliche Bestleistung", "s1Pb"],
     ["Datum der Bestleistung", null],
     ["2. Start - Tauchzeit (mm:ss)", "s2DiveTime"],
+    ["時間戳記", null],
+    ["中文全名", "fullName"],
+    ["姓名 Name", "fullName"],
+    ["姓氏", "lastName"],
+    ["英文名", "firstName"],
+    ["別稱", null],
+    ["教練姓名", null],
+    ["性別", "gender"],
+    ["出生日期", null],
+    ["國籍", "country"],
+    ["國家／地區 Country", "country"],
+    ["國家紀錄", null],
+    ["電郵地址", "email"],
+    ["聯絡電話", null],
+    ["緊急聯絡人", "emergencyName"],
+    ["緊急聯絡人姓名 Emergency contact name", "emergencyName"],
+    ["緊急聯絡人電話", "emergencyPhone"],
+    ["第一項 - 項目", "s1Discipline"],
+    ["第二天 項目", "s2Discipline"],
+    ["項目二 AP", "s2Ap"],
+    ["第 2 次出賽預報成績 (米)", "s2Ap"],
+    ["個人最佳成績", "s1Pb"],
+    ["PB 日期", null],
+    ["第二項 潛水時間", "s2DiveTime"],
   ])("%s → %s", (header, expected) => {
     expect(classifyHeader(header)).toBe(expected);
   });
@@ -103,6 +127,23 @@ describe("autoMap", () => {
     const [row] = parseRows([["", "Jörg Weiß", "männlich", "Österreich", "Tieftauchen mit Stereoflossen", "41,5", "40 Meter", "nein", ""]], mapping, { type: "DEPTH", maxStarts: 2 });
     expect(row.errors).toEqual([]);
     expect(row.draft).toMatchObject({ firstName: "Jörg", lastName: "Weiß", gender: "M", starts: [{ startNumber: 1, discipline: "CWTB", ap: 40, pb: 42 }] });
+  });
+
+  it("maps and reads a Chinese two-day form", () => {
+    const headers = ["時間戳記", "姓名", "性別", "國家／地區", "第一天 項目", "個人最佳", "預報成績", "第二天 項目", "預報成績"];
+    const mapping = autoMap(headers);
+    expect(mapping).toEqual({ fullName: 1, gender: 2, country: 3, s1Discipline: 4, s1Pb: 5, s1Ap: 6, s2Discipline: 7, s2Ap: 8 });
+    expect(numbersDays(headers)).toBe(true);
+    const [row] = parseRows([["", "陳大文", "男", "香港", "恒重深潛 CWT", "45米", "40 米", "沒有", ""]], mapping, { type: "DEPTH", maxStarts: 2 });
+    expect(row.errors).toEqual([]);
+    expect(row.warnings.map((w) => w.key)).toEqual(["row.diveTimeMissing"]);
+    expect(row.draft).toMatchObject({ firstName: "", lastName: "陳大文", gender: "M", starts: [{ startNumber: 1, discipline: "CWT", ap: 40, pb: 45 }] });
+  });
+
+  it("uses the English name when a form asks for both, and 名字 alone as the whole name", () => {
+    expect(autoMap(["中文全名", "英文全名", "別稱", "性別", "項目", "AP"])).toEqual({ fullName: 1, gender: 3, s1Discipline: 4, s1Ap: 5 });
+    expect(autoMap(["名字", "項目", "AP"])).toEqual({ fullName: 0, s1Discipline: 1, s1Ap: 2 });
+    expect(autoMap(["姓氏", "名字", "項目", "AP"])).toEqual({ lastName: 0, firstName: 1, s1Discipline: 2, s1Ap: 3 });
   });
 
   it("maps a single-day tab as one start, even when it is Day 2", () => {
@@ -371,6 +412,7 @@ describe("parseGender", () => {
   it.each([
     ["Male", "M"], ["m", "M"], ["Woman", "F"], ["F", "F"],
     ["männlich", "M"], ["w", "F"], ["Weiblich", "F"], ["divers", "X"], ["keine Angabe", "X"],
+    ["男", "M"], ["女子", "F"], ["女 Female", "F"], ["男 / 女", null], ["其他", "X"],
     ["X", "X"], ["Other", "X"], ["Unspecified", "X"], ["non-binary", "X"], ["Prefer not to say", "X"], ["robot", null],
   ])("%s → %s", (raw, expected) => expect(parseGender(raw)).toBe(expected));
 });

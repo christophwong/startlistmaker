@@ -6,6 +6,7 @@ import { cx } from "~/components/ui";
 import { t } from "~/i18n";
 import type { MessageKey, Msg } from "~/i18n/message";
 import { formatPerformance } from "~/lib/disciplines";
+import { displayName } from "~/lib/names";
 import type { ColumnKey, EngineStartWithAthlete, Issue, ScheduledRow, StartListSettings } from "~/lib/startlist";
 import { formatClock, formatDuration, toTimeInput, type TimeFormat } from "~/lib/time";
 import type { FieldErrors } from "~/lib/validation";
@@ -102,7 +103,7 @@ export const SORT_COLUMNS: { key: ColumnKey; label: MessageKey }[] = [
   { key: "startNumber", label: "list.column.startNumber" },
 ];
 
-const fullName = (s: EngineStartWithAthlete) => `${s.firstName} ${s.lastName}`;
+const fullName = (s: EngineStartWithAthlete) => displayName(s);
 
 /** Where a start's row is on screen (table row or phone card), for "Show" links. */
 export function showStart(startId: string) {

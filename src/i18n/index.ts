@@ -19,6 +19,7 @@ type Messages = Record<MessageKey, string>;
 /** Every language but English is its own file, loaded from our own origin when it's chosen. */
 const LOADERS: Record<Exclude<Language, "en">, () => Promise<{ default: Messages }>> = {
   de: () => import("./de.json"),
+  "zh-Hant-HK": () => import("./zh-Hant-HK.json"),
 };
 
 let language: Language = "en";

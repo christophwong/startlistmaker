@@ -91,6 +91,8 @@ describe("suggestEventName", () => {
     ["Spring Pool Classic Sign-up.csv", "Spring Pool Classic"],
     ["Form Responses 1.csv", ""],
     ["Anmeldung Berliner Apnoe-Cup (Antworten) - Formularantworten 1.csv", "Berliner Apnoe-Cup"],
+    ["2027年3月14日 香港自由潛水公開賽 報名表格 (回覆) - 表格回應 1.csv", "香港自由潛水公開賽"],
+    ["報名表（回覆）.xlsx", ""],
     ["pasted", "pasted"],
   ])("%s → %s", (file, name) => {
     expect(suggestEventName(file)).toBe(name);

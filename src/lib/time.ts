@@ -16,7 +16,10 @@ export function parseDuration(input: string | number | null | undefined): number
   let s = String(input).trim().toLowerCase();
   if (!s) return null;
 
-  s = s.replace(/[’′]/g, "'").replace(/[″"]/g, "");
+  // Chinese: "4分30秒", "4分半", "4分鐘", "90秒", and a full-width colon.
+  s = s.replace(/：/g, ":").replace(/^(\d+)\s*分[鐘钟]?\s*半$/, "$1:30").replace(/^(\d+)\s*分[鐘钟]?\s*(\d{1,2})\s*秒?$/, "$1:$2");
+  s = s.replace(/^(\d+)\s*分[鐘钟]?$/, "$1 min").replace(/^(\d+)\s*秒$/, "$1 s");
+  s = s.replace(/[’′]/g, "'").replace(/[″"”]/g, "");
   s = s.replace(/'/g, ":").replace(/:$/, "");
   // German: a decimal comma ("4,5"), and "4:30 min" or "4:30 Minuten".
   s = s.replace(/^(\d+),(\d+)/, "$1.$2").replace(/^(\d+:\d{2})\s*(?:min\.?|minuten|minutes)$/, "$1");

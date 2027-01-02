@@ -61,12 +61,14 @@ export function suggestEventName(filename: string): string {
     // " - Form Responses 1", " - DAY 1": the sheet's name, added by Sheets.
     .split(/\s+-\s+/)[0]
     .replace(/_/g, " ")
-    .replace(/\((responses?|antworten)\)/gi, " ")
+    .replace(/[(（](responses?|antworten|回覆|回應|回复)[)）]/gi, " ")
     .replace(/\b(athletes?|announcements?|responses?|sign[\s-]?ups?|registrations?|entry|entries|form)\b/gi, " ")
     .replace(/\b(formularantworten|antworten|(wettkampf)?anmeldung(en)?|registrierung|formular)\b/gi, " ")
-    // Leading dates and day numbers: "7 5 & 7 6", "11/01", "2026-09-06".
+    .replace(/(表格|表單|表单)(回應|回覆|回复)\s*\d*|(運動員|运动员)?(網上|网上)?(報名|报名)(表格|表單|表单|表)?/g, " ")
+    // Leading dates and day numbers: "7 5 & 7 6", "11/01", "2026-09-06", "2027年1月24日".
+    .replace(/^(\s*\d+\s*[年月日號号])+/, "")
     .replace(/^[\s\d/.&,-]+(?=\D)/, "")
     .replace(/\s+/g, " ")
     .replace(/^[\s:·,&-]+|[\s:·,&-]+$/g, "");
-  return /[a-z]/i.test(name) ? name : "";
+  return /\p{L}/u.test(name) ? name : "";
 }

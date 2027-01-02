@@ -22,6 +22,7 @@ import {
   type Slot,
 } from "~/lib/export/crew";
 import type { SheetKind } from "~/lib/export/table";
+import { displayName } from "~/lib/names";
 import { formatClock } from "~/lib/time";
 import { useStartList } from "~/state/derived";
 import type { Action, AppState } from "~/state/store";
@@ -323,7 +324,7 @@ export function OfficialsStep({ state, dispatch }: { state: AppState; dispatch(a
                 );
               }
               const names = crewAt(crew, r);
-              const who = `${r.start.firstName} ${r.start.lastName}`;
+              const who = displayName(r.start);
               const section = firstOfGroup.has(r.entryId) ? sectionAt.get(r.group) : undefined;
               const on = selected.has(r.entryId);
               return [
@@ -389,7 +390,7 @@ export function OfficialsStep({ state, dispatch }: { state: AppState; dispatch(a
                 <span className="min-w-0 flex-1">
                   <span className="flex items-baseline justify-between gap-2">
                     <span className="font-semibold">
-                      {r.start.firstName} {r.start.lastName}
+                      {displayName(r.start)}
                     </span>
                     <span className="text-sm tabular-nums">
                       {fmt(r.ot)} · {lane(r.laneNo)}

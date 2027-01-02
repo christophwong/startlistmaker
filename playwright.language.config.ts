@@ -1,4 +1,4 @@
-// `npm run shots:de`: the screens of visual.spec.ts and the accessibility checks of a11y.spec.ts in another
+// `npm run shots:de` and `shots:zh`: the screens of visual.spec.ts and the accessibility checks of a11y.spec.ts in another
 // language, on the normal build. The browser is set to that language and the app follows it, as on a first visit.
 // Fails on anything longer text pushes off the screen. Images land in tmp/shots/<language>-{desktop,mobile}/.
 import { defineConfig } from "@playwright/test";

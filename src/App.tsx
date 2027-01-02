@@ -11,6 +11,7 @@ import { Toast } from "~/components/toast";
 import { Button, buttonClass, cx } from "~/components/ui";
 import { EventHeader, ImportBar, WorkspaceTabs } from "~/components/workspace";
 import { locale, t, useLanguage } from "~/i18n";
+import { LANGUAGES } from "~/i18n/languages";
 import type { MessageKey } from "~/i18n/message";
 import { loadSample, type SampleKind } from "~/samples";
 import { clearStorage, downloadProject, getRemember, openingState, saveLogos, saveState, setRemember } from "~/state/persist";
@@ -39,6 +40,7 @@ export default function App() {
   const [remember, setRememberState] = useState(getRemember);
   const [theme, setTheme] = useState(getTheme);
   const language = useLanguage();
+  const languageShort = LANGUAGES.find((l) => l.id === language)!.short;
   const [help, setHelp] = useState(false);
   const [columns, setColumns] = useState(false);
   // A column matched by its values is pointed out until Columns has been opened once for this file.
@@ -184,12 +186,12 @@ export default function App() {
               <ThemeIcon />
             </button>
             <Popover
-              ariaLabel={`${t("header.language")}: ${language.toUpperCase()}`}
+              ariaLabel={`${t("header.language")}: ${languageShort}`}
               className={buttonClass("ghost", "sm")}
               panelClassName="w-44!"
               label={
                 <>
-                  <GlobeIcon /> {language.toUpperCase()}
+                  <GlobeIcon /> {languageShort}
                 </>
               }
             >

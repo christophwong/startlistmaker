@@ -2,6 +2,7 @@ import { WarningIcon } from "~/components/icons";
 import { Button, cx } from "~/components/ui";
 import { t } from "~/i18n";
 import { disciplinesFor, type CompetitionType } from "~/lib/disciplines";
+import { displayName } from "~/lib/names";
 import type { CellKey, RegRow, RegStart } from "~/lib/registrations";
 import type { Action, WaitingRow } from "~/state/store";
 
@@ -14,7 +15,7 @@ const input =
 function Fixes({ w, type, day, update }: { w: WaitingRow; type: CompetitionType; day?: 1 | 2; update(patch: Partial<RegRow>): void }) {
   const { row, check } = w;
   const keys = Object.keys(check.errors) as CellKey[];
-  const name = `${row.firstName} ${row.lastName}`.trim() || t("tray.thisAthlete");
+  const name = displayName(row) || t("tray.thisAthlete");
   const setStart = (n: number, patch: Partial<RegStart>) => {
     const starts: RegRow["starts"] = [...row.starts];
     starts[n - 1] = { ...starts[n - 1], ...patch };
@@ -98,7 +99,7 @@ export function NotOnList({
       <ul className="space-y-2">
         {waiting.map((w) => {
           const { row, check } = w;
-          const name = `${row.firstName} ${row.lastName}`.trim();
+          const name = displayName(row);
           const meta = [row.gender, row.country, row.rowNumber ? t("row.number", { row: row.rowNumber }) : t("tray.byHand")].filter(Boolean).join(" · ");
           return (
             <li key={row.id} data-waiting={row.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg bg-surface px-3 py-2 ring-1 ring-warn-line">

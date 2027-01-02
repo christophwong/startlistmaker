@@ -28,6 +28,14 @@ describe("countryCode", () => {
     expect(formatCountry("Österreich", "NAME")).toBe("Austria");
   });
 
+  it("knows Chinese names, alone or with English, and shows them in English", () => {
+    expect(["香港", "中國香港", "台灣", "中華台北", "中國", "日本", "韩国", "香港 (HK)", "中國香港 Hong Kong, China"].map(countryCode)).toEqual([
+      "HKG", "HKG", "TPE", "TPE", "CHN", "JPN", "KOR", "HKG", "HKG",
+    ]);
+    expect(formatCountry("香港", "NAME")).toBe("Hong Kong");
+    expect(countryCode("火星")).toBeNull();
+  });
+
   it("returns null for what it doesn't know", () => {
     expect(countryCode("Tahiti")).toBeNull();
     expect(countryCode("")).toBeNull();

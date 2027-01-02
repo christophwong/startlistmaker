@@ -3,18 +3,28 @@
  * line in LOADERS (./index).
  */
 export const LANGUAGES = [
-  { id: "en", name: "English", locale: "en-US" },
-  { id: "de", name: "Deutsch", locale: "de-DE" },
+  { id: "en", name: "English", short: "EN", locale: "en-US" },
+  { id: "de", name: "Deutsch", short: "DE", locale: "de-DE" },
+  { id: "zh-Hant-HK", name: "繁體中文（香港）", short: "繁", locale: "zh-Hant-HK" },
 ] as const;
 
 export type Language = (typeof LANGUAGES)[number]["id"];
 
 const isLanguage = (id: string | null | undefined): id is Language => LANGUAGES.some((l) => l.id === id);
 
-/** The first of the browser's languages the app has ("de-AT" → German), or English. */
+/** Traditional Chinese, whatever the region: Taiwan gets the Hong Kong text until it has its own. */
+const TRADITIONAL = /^(zh|yue)-(hant|hk|mo|tw)\b|^yue$/;
+
+/**
+ * The first of the browser's languages the app has ("de-AT" → German), or
+ * English. Simplified Chinese ("zh-CN", plain "zh") isn't one yet, so it's
+ * passed over like any other language the app lacks.
+ */
 export function matchLanguage(wanted: readonly string[]): Language {
   for (const tag of wanted) {
-    const id = tag.toLowerCase().split("-")[0];
+    const lower = tag.toLowerCase();
+    if (TRADITIONAL.test(lower)) return "zh-Hant-HK";
+    const id = lower.split("-")[0];
     if (isLanguage(id)) return id;
   }
   return "en";

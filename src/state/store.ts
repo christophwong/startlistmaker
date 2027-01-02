@@ -12,6 +12,7 @@ import { inferColumns, suggestEventName } from "~/lib/import/infer";
 import { remarkRows, setRemark } from "~/lib/import/remarks";
 import { resultKeys, suggestResultsName, type Results } from "~/lib/import/results";
 import { athleteKey, parseRows, type ParsedRow } from "~/lib/import/rows";
+import { displayName } from "~/lib/names";
 import {
   checkRows,
   emptyRow,
@@ -521,7 +522,7 @@ function slotOf(state: AppState, startId: string): { n: number; ot: number } | n
   return i < 0 ? null : { n: i + 1, ot: rows[i].ot };
 }
 
-const rowName = (row: RegRow | undefined) => `${row?.firstName ?? ""} ${row?.lastName ?? ""}`.trim() || msg("notice.theAthlete");
+const rowName = (row: RegRow | undefined) => (row && displayName(row)) || msg("notice.theAthlete");
 /** For messages that name the day on a two-day form, and only then. */
 export const dayValue = (state: Pick<AppState, "twoDay" | "day">) => (state.twoDay ? state.day : "none");
 
