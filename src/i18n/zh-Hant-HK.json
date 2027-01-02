@@ -55,6 +55,7 @@
   "header.help": "說明",
   "header.menu": "選單",
   "header.language": "語言",
+  "header.languageBeta": "Beta",
   "header.languageError": "無法載入語言。請檢查網絡連線，然後再試。",
   "header.localOnly": "只限本機",
   "header.localOnlyLabel": "只限本機：運動員資料只留在這個瀏覽器",

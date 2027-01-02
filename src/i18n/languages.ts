@@ -1,11 +1,12 @@
 /**
  * The languages the app comes in. Adding one: its JSON file, a line here and a
- * line in LOADERS (./index).
+ * line in LOADERS (./index). `beta` tags it in the header until organizers who
+ * speak it have checked the text.
  */
 export const LANGUAGES = [
-  { id: "en", name: "English", short: "EN", locale: "en-US" },
-  { id: "de", name: "Deutsch", short: "DE", locale: "de-DE" },
-  { id: "zh-Hant-HK", name: "繁體中文（香港）", short: "繁", locale: "zh-Hant-HK" },
+  { id: "en", name: "English", short: "EN", locale: "en-US", beta: false },
+  { id: "de", name: "Deutsch", short: "DE", locale: "de-DE", beta: true },
+  { id: "zh-Hant-HK", name: "繁體中文（香港）", short: "繁", locale: "zh-Hant-HK", beta: true },
 ] as const;
 
 export type Language = (typeof LANGUAGES)[number]["id"];

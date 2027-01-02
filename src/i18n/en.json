@@ -55,6 +55,7 @@
   "header.help": "Help",
   "header.menu": "Menu",
   "header.language": "Language",
+  "header.languageBeta": "Beta",
   "header.languageError": "Could not load the language. Check your connection and try again.",
   "header.localOnly": "Local only",
   "header.localOnlyLabel": "Local only: athlete data stays in this browser",

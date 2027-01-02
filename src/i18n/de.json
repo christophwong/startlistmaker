@@ -55,6 +55,7 @@
   "header.help": "Hilfe",
   "header.menu": "Menü",
   "header.language": "Sprache",
+  "header.languageBeta": "Beta",
   "header.languageError": "Die Sprache konnte nicht geladen werden. Prüfe deine Verbindung und versuche es noch einmal.",
   "header.localOnly": "Nur lokal",
   "header.localOnlyLabel": "Nur lokal: Athletendaten bleiben in diesem Browser",

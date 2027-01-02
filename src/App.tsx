@@ -3,7 +3,7 @@ import { CONTACT_EMAIL, contactUrl } from "~/app-info";
 import { DAY_PANEL_ID, DayTabs, dayTabId } from "~/components/day-tabs";
 import { HelpDialog } from "~/components/help";
 import { ChevronIcon, GlobeIcon, HelpIcon, LockIcon, MoonIcon, MoreIcon, SunIcon, TrashIcon } from "~/components/icons";
-import { LanguageList } from "~/components/language-menu";
+import { BetaTag, LanguageList } from "~/components/language-menu";
 import { NOT_ON_LIST_ID } from "~/components/not-on-list";
 import { Popover } from "~/components/popover";
 import { LogoMark, PrivacyText } from "~/components/shell";
@@ -40,7 +40,7 @@ export default function App() {
   const [remember, setRememberState] = useState(getRemember);
   const [theme, setTheme] = useState(getTheme);
   const language = useLanguage();
-  const languageShort = LANGUAGES.find((l) => l.id === language)!.short;
+  const { short: languageShort, beta } = LANGUAGES.find((l) => l.id === language)!;
   const [help, setHelp] = useState(false);
   const [columns, setColumns] = useState(false);
   // A column matched by its values is pointed out until Columns has been opened once for this file.
@@ -186,12 +186,12 @@ export default function App() {
               <ThemeIcon />
             </button>
             <Popover
-              ariaLabel={`${t("header.language")}: ${languageShort}`}
+              ariaLabel={`${t("header.language")}: ${languageShort}${beta ? ` ${t("header.languageBeta")}` : ""}`}
               className={buttonClass("ghost", "sm")}
-              panelClassName="w-44!"
+              panelClassName="w-60!"
               label={
                 <>
-                  <GlobeIcon /> {languageShort}
+                  <GlobeIcon /> {languageShort} {beta && <BetaTag />}
                 </>
               }
             >
